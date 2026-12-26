@@ -59,6 +59,19 @@
   reinstalado, gates verdes. **Verificado en Max** (26-dic-2026): guardar
   y reabrir conserva `nchan`/`bus` en ambas instancias.
 
+## Decisión pendiente (implementar en la próxima sesión)
+
+**Outlet único `multichannelsignal` en `scmax~`** (decidido 26-dic-2026):
+los N outlets `signal` repartidos por todo el ancho del box son
+estéticamente inaceptables. Cambio: un solo `outlet_new(x,
+"multichannelsignal")` + método `multichanneloutputs` que devuelve
+`x->nchan` (Max expande el cordón: `perform64` recibe `numouts=nchan` y
+`outs[ch]` igual que hoy — **no se toca**). Actualizar `scmax_assist`.
+Breaking change en patches guardados (4→3 outlets; cables por índice
+caen en `error` en silencio) — **aceptado**: pocos patches, y
+`mc.live.gain~` existe para el cordón. Verificar `dspNumouts=nchan` en
+`info` y regenerar `tests/cleanup.maxpat` (cablear un solo outlet).
+
 ## Próximos pasos (en orden)
 
 1. **Probar en Max** (patch nuevo, sin `sc3~`/`sc_code`): [HECHO — ver Estado]
