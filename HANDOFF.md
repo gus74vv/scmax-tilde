@@ -18,14 +18,21 @@
   (library, 26 ugens, sounds, HID + libsndfile).
   La copia de `phase1/compat/SCMaxCompat` y `licenses/` en este repo
   (verbatim desde `../sc` @ `ee05295`) resolvió el bloqueante del bundle.
-- **Sin probar en Max**: cero verificación runtime. El primer objetivo es
-  probarlo, no agregar features.
-- **Último commit**: `34e0d94` (pi-vcc notes). Todo lo durable está
+- **Probado en Max** ✅ (26-dic-2026): creación, eval y audio OK. Dos
+  instancias separadas por buses verificadas: `[scmax~]` → bus 0 y
+  `[scmax~ 2 2]` → bus 2 (post `scmax~: nchan=2 bus=2` al crear).
+- **Fixes de creación** (todos en `tools/gen_scmax.py`):
+  `jbox_redraw` gateado con `created` (flip tras `jbox_ready`), y
+  `class_dspinitjbox` en vez de `class_dspinit`.
+- **Args posicionales**: con `NEWDICTIONARY` Max pasa `argc==1` (solo el
+  diccionario); los args viven en la clave `boxtext` del diccionario
+  (`"scmax~ 2 2"`), igual que `@ins`. Parsear `argv` no alcanza.
+- **Último commit**: `b837b4d` (boxtext args). Todo lo durable está
   commiteado; `git status` limpio.
 
 ## Próximos pasos (en orden)
 
-1. **Probar en Max** (patch nuevo, sin `sc3~`/`sc_code`):
+1. **Probar en Max** (patch nuevo, sin `sc3~`/`sc_code`): [HECHO — ver Estado]
    - `[scmax~]` → `open` (o `bang`) → escribir código, `⌘⏎` evalúa y suena
      de ese mismo box. `info` muestra estado.
    - Dos instancias: `[scmax~ 2 0]` y `[scmax~ 2 2]` (buses por instancia).
