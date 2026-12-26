@@ -59,6 +59,15 @@
   reinstalado, gates verdes. **Verificado en Max** (26-dic-2026): guardar
   y reabrir conserva `nchan`/`bus` en ambas instancias.
 
+## Tab con selección reindenta (26-dic-2026)
+
+Portado de `../sc` rama `feature/tab-reindent-selection` (`4afb00d` +
+`aa9971b`), nunca mergeada al snapshot `ee05295`: core verbatim en
+`external/sc_buffer.*` + `external/sc_indent.*` y handler `K_TAB` vía
+`tools/gen_scmax.py`. Verificado en Max: Tab reindenta el rango,
+⇧Tab outdenta, selección preservada. (En `../sc` queda pendiente
+mergear esa rama a main — fuera de este repo.)
+
 ## Decisión implementada y verificada (26-dic-2026)
 
 **Outlet único `multichannelsignal` en `scmax~`** (rama
