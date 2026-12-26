@@ -54,6 +54,8 @@ jload/jsave, dropfile, focus*) no son mensajes de usuario y no figuran.
   `@keywordcolor`, `@classcolor`, `@builtincolor`, `@primitivecolor`,
   `@operatorcolor`, `@envvarcolor`, `@symbolcolor`, `@bracketcolor`,
   `@matchcolor`, `@caretcolor`, `@blinkcolor`, `@blinkduration`,
+  `@blinkmode` (`fade` default / `flash` estilo scnvim: `@blinkrepeats`
+  destellos binarios de `duration/repeats` ms separados por `duration`),
   `@barcolor`, `@barhighlight` — overrides puntuales sobre el theme.
   **Diferir**: revisar si quedan expuestos tras la mode-line (#2) o se
   ocultan como internos del preset.

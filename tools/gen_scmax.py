@@ -1118,6 +1118,69 @@ t = t.replace("\tconst sc_code::Theme *t = sc_code::theme_find(name);\n\tif (!t)
               "\tconst sc_code::Theme *t = sc_code::theme_find(name);\n\tif (!t) t = scmax_ide_theme_find(name); /* IDE themes, after built-ins */\n\tif (!t) {", 1)
 assert 'scmax_ide_theme_find(name)' in t, "IDE theme fallback not wired"
 
+# --- @blinkmode: "fade" (default) or "flash" (scnvim-style) ------------------
+# scnvim's default eval highlight is a binary flash: `repeats` pulses of
+# duration/repeats ms, spaced one `duration` apart (defaults 100 ms / 2).
+# The Blink state stays the fade one; flash is computed at paint/tick time.
+t = t.replace("\tlong blinkduration;         /* blink ms (default 500, the IDE uses 600) */",
+              "\tlong blinkduration;         /* blink ms (default 500, the IDE uses 600) */\n"
+              "\tt_symbol *blinkmode;        /* @blinkmode: \"fade\" (default) or \"flash\" */\n"
+              "\tlong blinkrepeats;          /* @blinkrepeats: flashes in flash mode (default 2) */", 1)
+assert 't_symbol *blinkmode;' in t, "blinkmode field not added"
+
+_blink_block = '''/* --- @blinkmode: "fade" (default, InCubic) or "flash" (scnvim-style) --- */
+static bool scmax_blink_is_flash(t_scmax *x) {
+\tif (!x->blinkmode) return false;
+\tconst char *s = x->blinkmode->s_name;
+\tif (std::strlen(s) != 5) return false;
+\treturn !strncasecmp(s, "flash", 5);
+}
+static long scmax_blink_repeats(t_scmax *x) {
+\treturn x->blinkrepeats < 1 ? 1 : (x->blinkrepeats > 16 ? 16 : x->blinkrepeats);
+}
+static double scmax_blink_flash_total(t_scmax *x) {
+\tconst double d = x->blink_state.duration();
+\treturn (scmax_blink_repeats(x) - 1) * d + d / (double)scmax_blink_repeats(x);
+}
+static double scmax_blink_alpha(t_scmax *x, double now) {
+\tif (!scmax_blink_is_flash(x))
+\t\treturn x->blink_state.alpha(now);
+\tconst double d = x->blink_state.duration();
+\tconst double on = d / (double)scmax_blink_repeats(x);
+\tconst double phase = x->blink_state.elapsed(now);
+\tconst long idx = (long)(phase / d);
+\tif (idx >= scmax_blink_repeats(x)) return 0.;
+\treturn (phase - idx * d) < on ? 1. : 0.;
+}
+'''
+t = t.replace("#include <cstring>", "#include <cstring>\n#include <strings.h> /* strncasecmp (blinkmode) */", 1)
+t = t.replace("static void scmax_blink_tick", _blink_block + "static void scmax_blink_tick", 1)
+assert 'scmax_blink_alpha' in t, "flash alpha not added"
+
+t = t.replace("\tif (x->blink_state.expired(now))",
+              "\tif (scmax_blink_is_flash(x) ? x->blink_state.elapsed(now) >= scmax_blink_flash_total(x)\n\t                            : x->blink_state.expired(now))", 1)
+assert 'scmax_blink_flash_total(x)' in t, "flash expiry not wired"
+
+t = t.replace("const double a = x->blink_state.alpha(scmax_now_ms());",
+              "const double a = scmax_blink_alpha(x, scmax_now_ms());", 1)
+assert 'scmax_blink_alpha(x, scmax_now_ms())' in t, "flash paint not wired"
+
+t = t.replace("\tx->blinkduration = (long)sc_code::Blink::kDefaultDuration;",
+              "\tx->blinkduration = (long)sc_code::Blink::kDefaultDuration;\n"
+              "\tx->blinkmode = gensym(\"fade\"); /* @blinkmode: fade | flash */\n"
+              "\tx->blinkrepeats = 2; /* @blinkrepeats: flashes in flash mode */", 1)
+assert 'x->blinkmode = gensym("fade")' in t, "blinkmode default not added"
+
+t = t.replace('\tCLASS_ATTR_DEFAULT_SAVE_PAINT(c, "blinkcolor", 0, SC_THEME_ONEDARK_BLINK);',
+              '\tCLASS_ATTR_DEFAULT_SAVE_PAINT(c, "blinkcolor", 0, SC_THEME_ONEDARK_BLINK);\n\n'
+              '\t/* --- @blinkmode: fade (default) or flash (scnvim-style double blink) --- */\n'
+              '\tCLASS_ATTR_SYM(c, "blinkmode", 0, t_scmax, blinkmode);\n'
+              '\tCLASS_ATTR_DEFAULT_SAVE(c, "blinkmode", 0, "fade");\n'
+              '\tCLASS_ATTR_ENUM(c, "blinkmode", 0, "fade flash");\n'
+              '\tCLASS_ATTR_LONG(c, "blinkrepeats", 0, t_scmax, blinkrepeats);\n'
+              '\tCLASS_ATTR_DEFAULT_SAVE(c, "blinkrepeats", 0, "2");', 1)
+assert 'CLASS_ATTR_ENUM(c, "blinkmode"' in t, "blinkmode registration not added"
+
 # Safety: no outlet references should remain.
 assert "out_eval" not in t, "out_eval left in generated file"
 assert "outlet_anything(x->out_eval" not in t, "eval outlet left in generated file"

@@ -80,6 +80,13 @@ outlets) — **aceptado**. Verificado en Max con `tests/cleanup.maxpat`
 (una sola instancia → `mc.dac~`, sin `print`: `info` muestra
 `dsp64 numouts=2` y suenan 440/550 Hz en cada canal).
 
+## Modo flash del blink (26-dic-2026, sin verificar en Max)
+
+`@blinkmode flash` + `@blinkrepeats` (default 2): parpadeo binario
+estilo scnvim (destellos de `duration/repeats` ms separados por
+`duration`); `@blinkmode fade` es el default (InCubic). Solo parches
+en `tools/gen_scmax.py`; `Blink` de `../sc` intacto.
+
 ## Temas del IDE + fuentes del sistema (26-dic-2026, verificado en Max)
 
 - **Temas**: `tools/gen_ide_themes.py` convierte `sc_ide_conf.yaml`

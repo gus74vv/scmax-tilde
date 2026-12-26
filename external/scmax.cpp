@@ -49,6 +49,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <strings.h> /* strncasecmp (blinkmode) */
 #include <string>
 #include <sys/stat.h>
 
@@ -238,6 +239,8 @@ typedef struct _sc_code {
 	/* --- S5e: evaluation blink -------------------------------------------- */
 	long evalblink;             /* 1 = blink del bloque evaluado (default 1) */
 	long blinkduration;         /* blink ms (default 500, the IDE uses 600) */
+	t_symbol *blinkmode;        /* @blinkmode: "fade" (default) or "flash" */
+	long blinkrepeats;          /* @blinkrepeats: flashes in flash mode (default 2) */
 	t_jrgba blinkcolor;         /* color del blink (RGBA, atributo) */
 	t_clock *blink_clock;       /* repaints the fade (500 ms in 25 ms steps) */
 	sc_code::Blink blink_state; /* rango + reloj del blink (sc_blink.h, headless) */
@@ -1652,9 +1655,34 @@ static double scmax_now_ms() {
 /* One fade tick: when the blink clock says it is over (500 ms), it turns off and
  * repaints one last time without the background. In the meantime it repaints with
  * whatever alpha applies; paint is cheap (only visible rows). */
+/* --- @blinkmode: "fade" (default, InCubic) or "flash" (scnvim-style) --- */
+static bool scmax_blink_is_flash(t_scmax *x) {
+	if (!x->blinkmode) return false;
+	const char *s = x->blinkmode->s_name;
+	if (std::strlen(s) != 5) return false;
+	return !strncasecmp(s, "flash", 5);
+}
+static long scmax_blink_repeats(t_scmax *x) {
+	return x->blinkrepeats < 1 ? 1 : (x->blinkrepeats > 16 ? 16 : x->blinkrepeats);
+}
+static double scmax_blink_flash_total(t_scmax *x) {
+	const double d = x->blink_state.duration();
+	return (scmax_blink_repeats(x) - 1) * d + d / (double)scmax_blink_repeats(x);
+}
+static double scmax_blink_alpha(t_scmax *x, double now) {
+	if (!scmax_blink_is_flash(x))
+		return x->blink_state.alpha(now);
+	const double d = x->blink_state.duration();
+	const double on = d / (double)scmax_blink_repeats(x);
+	const double phase = x->blink_state.elapsed(now);
+	const long idx = (long)(phase / d);
+	if (idx >= scmax_blink_repeats(x)) return 0.;
+	return (phase - idx * d) < on ? 1. : 0.;
+}
 static void scmax_blink_tick(t_scmax *x) {
 	const double now = scmax_now_ms();
-	if (x->blink_state.expired(now))
+	if (scmax_blink_is_flash(x) ? x->blink_state.elapsed(now) >= scmax_blink_flash_total(x)
+	                            : x->blink_state.expired(now))
 		x->blink_state.stop();
 	if (x->created) jbox_redraw((t_jbox *)x);
 	if (x->blink_state.active() && x->blink_clock)
@@ -2757,6 +2785,13 @@ C74_EXPORT void ext_main(void *r) {
 	CLASS_ATTR_RGBA(c, "blinkcolor", 0, t_scmax, blinkcolor);
 	CLASS_ATTR_DEFAULT_SAVE_PAINT(c, "blinkcolor", 0, SC_THEME_ONEDARK_BLINK);
 
+	/* --- @blinkmode: fade (default) or flash (scnvim-style double blink) --- */
+	CLASS_ATTR_SYM(c, "blinkmode", 0, t_scmax, blinkmode);
+	CLASS_ATTR_DEFAULT_SAVE(c, "blinkmode", 0, "fade");
+	CLASS_ATTR_ENUM(c, "blinkmode", 0, "fade flash");
+	CLASS_ATTR_LONG(c, "blinkrepeats", 0, t_scmax, blinkrepeats);
+	CLASS_ATTR_DEFAULT_SAVE(c, "blinkrepeats", 0, "2");
+
 	/* --- 0.9.1: wheel / trackpad speed ------------------------------------- */
 	CLASS_ATTR_DOUBLE(c, "scrollspeed", 0, t_scmax, scrollspeed);
 	CLASS_ATTR_ACCESSORS(c, "scrollspeed", NULL, (method)scmax_set_scrollspeed);
@@ -2939,6 +2974,8 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv) {
 	x->text_cols = 0;
 	x->evalblink = 1;
 	x->blinkduration = (long)sc_code::Blink::kDefaultDuration;
+	x->blinkmode = gensym("fade"); /* @blinkmode: fade | flash */
+	x->blinkrepeats = 2; /* @blinkrepeats: flashes in flash mode */
 	x->blink_clock = clock_new(x, (method)scmax_blink_tick);
 	/* `object_alloc` returns zeroed memory and the C++ members (wrap vectors,
 	 * blink state) rely on that; they are still set explicitly, like `x->scroll =
@@ -3724,7 +3761,7 @@ static void scmax_paint(t_scmax *x, t_object *view) {
 	 * the fade marks (500 ms, sc_blink). It goes after the selection so that it shows
 	 * even when the evaluated block is the selection. */
 	if (x->blink_state.active()) {
-		const double a = x->blink_state.alpha(scmax_now_ms());
+		const double a = scmax_blink_alpha(x, scmax_now_ms());
 		/* The offsets are clamped to the current document: the range was computed at eval
 		 * time and the text may have shrunk during these 500 ms (no garbage must be
 		 * drawn). */
