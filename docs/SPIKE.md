@@ -47,7 +47,7 @@ generación, hacerlo explícito en el script, no con un parche manual en
 - **Sin probar en Max.** Compila, pero el runtime (boot, audio, eval) está
   sin verificar. Primer trabajo: probarlo (HANDOFF paso 2).
 - **Mínimo 320×120 decidido, no enforceado**: no se encontró API de
-  min-size en el SDK; queda `JBOX_GROWBOTH` con default 420×140.
+  min-size en el SDK; queda `JBOX_GROWBOTH` con default 550×320.
 - **Sin title bar / mode-line**: los 6 contadores del server
   (`numUnits`, `numGraphs`, `numGroups`, `numSynthDefs`, `avgCPU`,
   `peakCPU`) y el repaint ~1s van en una fase posterior. El title bar hoy

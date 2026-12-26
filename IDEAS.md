@@ -74,8 +74,9 @@ cable vs. `getnamed` vs. nombre hardcodeado queda **obsoleto**.
 - **Primer spike**: solo **eval + audio**. Box editable, `⌘⏎` evalúa directo
   y el audio sale de ese mismo box. Sin mode-line fancy todavía; el title bar
   y los contadores del server van en una fase posterior.
-- **Resize**: libre en X e Y, con mínimo **320×120** y default **420×140**
-  (el default actual de `sc_code`).
+- **Resize**: libre en X e Y, con mínimo **320×120** y default **550×320**
+  (redondeado de los 545×322 medidos en el editor de referencia de la
+  captura 2026-12-26; el default de `sc_code` era 420×140).
 - **Multi-instancia**: `World` compartido (singleton `Sc3Engine`); buses por
   instancia (`start nch`) y stats globales.
 - **Interfaz**: se conservan los mensajes de `sc3~` (`open`, `panic`, `info`,

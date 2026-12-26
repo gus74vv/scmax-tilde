@@ -553,6 +553,12 @@ t = t.replace("""	jbox_new((t_jbox *)x, flags, argc, argv);
 	x->pump_running = 0;
 	/* SPIKE: min size 320x120 decided, not yet enforced (no jbox min-size API). */""", 1)
 
+# Default size on creation: 550x320 (rounded from the 545x322 measured on
+# the reference editor in the 2026-12-26 screenshot, at 200% patcher zoom;
+# upstream sc_code default was 420x140). Saved patches keep their own rect.
+t = t.replace('CLASS_ATTR_DEFAULT(c, "rect", 0, "0. 0. 420. 140.");',
+              'CLASS_ATTR_DEFAULT(c, "rect", 0, "0. 0. 550. 320.");', 1)
+
 # `created` flips only once creation fully finished (after jbox_ready): it
 # gates both the late-@ins rejection and every jbox_redraw. Setting it right
 # after attr_dictionary_process still redraws from scmax_jload, before the

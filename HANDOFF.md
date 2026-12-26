@@ -10,7 +10,7 @@
   `sc_code` de `../sc` (gus74vv/sc3-tilde) en un solo box editor+engine.
 - **Decisiones tomadas**: en `IDEAS.md` (sección "Decisiones tomadas"):
   desarrollo aislado en este repo, primer spike = eval + audio, resize libre
-  mín. 320×120 / default 420×140, `World` compartido, mensajes de `sc3~`
+  mín. 320×120 / default 550×320, `World` compartido, mensajes de `sc3~`
   conservados.
 - **Bundle instalado** ✅ (26-dic-2026): `~/Documents/Max 9/Library/scmax~.mxo`
   (12 MB, arm64, minos 11.0). Gate verde:
@@ -89,6 +89,12 @@ Nombre inválido: error y sin cambios. Lista actual: `menlo`, `monaco`,
 `sfmono`, `courier`, `couriernew`, `jetbrainsmono`, `hack`, `consolas`,
 `spacemono`, `ptmono`, `andalemono`. (`sourcecodepro` salió: espaciado
 raro en Max.) Solo nombres limpios, sin variantes “for Powerline”.
+
+- **Default size 550×320** (26-dic-2026): medido de la captura, el editor
+  de referencia era 545×322 lógico (zoom 200%: 1090×644 px vs. 840×280 px
+  del `scmax~` nuevo). Override en `tools/gen_scmax.py`; bundle instalado
+  y verificado (`550. 320.` en el binario). Solo afecta a creaciones
+  nuevas; los patches guardados conservan su `rect`.
 
 ## Próximos pasos (en orden)
 

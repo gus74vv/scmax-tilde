@@ -2562,7 +2562,7 @@ C74_EXPORT void ext_main(void *r) {
 	class_addmethod(c, (method)scmax_jsave, "jsave", A_CANT, 0);
 	class_addmethod(c, (method)scmax_jload, "jload", A_CANT, 0);
 
-	CLASS_ATTR_DEFAULT(c, "rect", 0, "0. 0. 420. 140.");
+	CLASS_ATTR_DEFAULT(c, "rect", 0, "0. 0. 550. 320.");
 
 	/* --- S5b: font, tabbing and behavior ------------------------------------ */
 	CLASS_ATTR_DOUBLE(c, "fontsize", 0, t_scmax, font_size);
