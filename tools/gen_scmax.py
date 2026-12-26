@@ -227,6 +227,66 @@ t = t.replace("""\t/* Issue #1 item 10: for the patch cords, channel `ch` IS out
 \t   swapped the stereo channels). */""", 1)
 assert 'Single `multichannelsignal` outlet' in t, 'perform comment not updated'
 
+# --- Tab with a selection: reindent the range from the syntax ------------
+# Port of ../sc feature/tab-reindent-selection (4afb00d + aa9971b), not in
+# the ee05295 snapshot: the core (sc_buffer/sc_indent) was applied verbatim
+# to external/; here only the sc_code.cpp handler, renamed to scmax.
+# Without this, Tab with a selection falls into insert_tab and deletes it.
+t = t.replace("""\t/* The edit (if any) can touch lines from here on: the highlight cache is
+\t * invalidated at the end, with the minimum between this line and the final
+\t * caret line. */
+\tconst int line_before = buf.line_of_offset(buf.caret());""", """\t/* The edit (if any) can touch lines from here on: the highlight cache is
+\t * invalidated at the end, with the minimum between this line and the final
+\t * caret line. With a selection the edit can reach lines ABOVE the caret
+\t * (Tab reindenting the range, paste over a selection), so the first line
+\t * that can be touched is the one of `selection_start`, not the caret's:
+\t * invalidating from the caret line alone leaves stale token columns above
+\t * and paint draws the text shifted. */
+\tconst int line_before = buf.line_of_offset(buf.has_selection() ? buf.selection_start() : buf.caret());""", 1)
+assert 'buf.has_selection() ? buf.selection_start() : buf.caret()' in t, 'line_before not updated'
+_old_tab = """\t\tif (x->readonly)
+\t\t\treturn 1;
+\t\tif (shift) {
+\t\t\tbuf.outdent((int)x->tabwidth);"""
+assert t.count(_old_tab) == 1, 'K_TAB anchor not unique'
+t = t.replace(_old_tab, """\t\tif (x->readonly)
+\t\t\treturn 1;
+\t\t/* With a selection, Tab reindents the whole range from the syntax
+\t\t * (IDE `indent()` over startBlock..endBlock, one undo step) and
+\t\t * ⇧Tab outdents it; it never replaces the selection with spaces.
+\t\t * A selection ending at column 0 does not pull in the next line. */
+\t\tif (buf.has_selection()) {
+\t\t\tconst int first = buf.line_of_offset(buf.selection_start());
+\t\t\tint end = buf.selection_end();
+\t\t\tif (end > buf.selection_start() && buf.col_of_offset(end) == 0)
+\t\t\t\t--end;
+\t\t\tconst int last = buf.line_of_offset(end);
+\t\t\tif (shift) {
+\t\t\t\tbuf.outdent_range(first, last, (int)x->tabwidth);
+\t\t\t} else {
+\t\t\t\tconst std::vector<sc_code::LineIndent> levels =
+\t\t\t\t\tsc_code::indent_levels_for_range(buf.text(), first, last);
+\t\t\t\tstd::vector<std::string> indents;
+\t\t\t\tfor (size_t i = 0; i < levels.size(); ++i) {
+\t\t\t\t\tif (levels[i].apply) {
+\t\t\t\t\t\tindents.push_back(sc_code::indent_string(levels[i].level, (int)x->tabwidth));
+\t\t\t\t\t} else {
+\t\t\t\t\t\t/* apply == false: keep the line's current leading whitespace. */
+\t\t\t\t\t\tconst std::string lt = buf.line_text(first + (int)i);
+\t\t\t\t\t\tsize_t k = 0;
+\t\t\t\t\t\twhile (k < lt.size() && (lt[k] == ' ' || lt[k] == '\\t'))
+\t\t\t\t\t\t\t++k;
+\t\t\t\t\t\tindents.push_back(lt.substr(0, k));
+\t\t\t\t\t}
+\t\t\t\t}
+\t\t\t\tbuf.reindent_range(first, last, indents);
+\t\t\t}
+\t\t\tbreak;
+\t\t}
+\t\tif (shift) {
+\t\t\tbuf.outdent((int)x->tabwidth);""", 1)
+assert 'indent_levels_for_range' in t and 'reindent_range' in t, 'K_TAB selection branch not added'
+
 # --- Post-merge cleanup --------------------------------------------------
 # Shared eval entry-point helpers (editor + `eval`/`send`/`set`/`evalfile`
 # messages all repeated require/stuck/cancel/gain/eval). Inserted before
