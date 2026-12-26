@@ -79,9 +79,9 @@ comentario) a `phase1/compat/SCMaxCompat/`. `tools/gen_scmax.py`: patch de
 Tab hecho idempotente (el HEAD de `../sc` ya trae el handler) y el corte
 del engine anclado en `sc3_new` (el slice fijo `129:1409` truncaba
 `scmax_scan_attr` tras las 2 líneas de help nuevas). Binario suelto OK,
-bundle instalado (`Packages/scmax`) y gate verde. **Pendiente probar en
-Max**: `Synth` sin `\out` dentro de un `Routine` en una instancia con
-bus 2 suena en 2, no en 0.
+bundle instalado (`Packages/scmax`) y gate verde. **Verificado en Max
+(26-dic-2026)**: `Synth` sin `\out` dentro de un `Routine` en una
+instancia con bus 2 suena en 2, no en 0.
 
 ## Decisión implementada y verificada (26-dic-2026)
 
