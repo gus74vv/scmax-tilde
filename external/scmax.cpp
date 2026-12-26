@@ -1573,7 +1573,7 @@ static void scmax_blink_tick(t_scmax *x) {
 	const double now = scmax_now_ms();
 	if (x->blink_state.expired(now))
 		x->blink_state.stop();
-	jbox_redraw((t_jbox *)x);
+	if (x->created) jbox_redraw((t_jbox *)x);
 	if (x->blink_state.active() && x->blink_clock)
 		clock_fdelay(x->blink_clock, sc_code::Blink::kStep);
 }
@@ -1590,7 +1590,7 @@ static void scmax_blink_poke(t_scmax *x, int start, int end) {
 		clock_unset(x->blink_clock);
 		clock_fdelay(x->blink_clock, sc_code::Blink::kStep);
 	}
-	jbox_redraw((t_jbox *)x);
+	if (x->created) jbox_redraw((t_jbox *)x);
 }
 
 /* Emits the span as `eval <code>`, with the code in a SINGLE symbol: the atom
@@ -1689,7 +1689,7 @@ static bool scmax_load_from_path(t_scmax *x, const char *path) {
 	x->wraps.reset(); /* S5e: the wrap is redone with the new document */
 	scmax_blink_cancel(x);
 	x->scroll.y = 0.;
-	jbox_redraw((t_jbox *)x);
+	if (x->created) jbox_redraw((t_jbox *)x);
 	object_post((t_object *)x, "%d bytes read from %s", (int)text.size(), path);
 	return true;
 }
@@ -1894,7 +1894,7 @@ static void scmax_snip_expand(t_scmax *x, const sc_code::EvalSpan &span, const s
 	/* `post()` (not `object_post()`): no "sc_code:" prefix, so it reads like the sclang
 	 * post window. The arrow is sclang's "=> result" marker. */
 	post("-> %s", key.c_str());
-	jbox_redraw((t_jbox *)x);
+	if (x->created) jbox_redraw((t_jbox *)x);
 }
 
 /* `@snippets <path>` — and the `snippets <path>` message through the inlet, which
@@ -2058,7 +2058,7 @@ static t_max_err scmax_jload(t_scmax *x, t_dictionary *d) {
 		x->buf->set_caret((int)caret);
 	if (dictionary_getlong(d, gensym(SC_KEY_SCROLL), &scroll) == MAX_ERR_NONE)
 		x->scroll.y = (double)scroll;
-	jbox_redraw((t_jbox *)x);
+	if (x->created) jbox_redraw((t_jbox *)x);
 	return MAX_ERR_NONE;
 }
 
@@ -2074,7 +2074,7 @@ static t_max_err scmax_set_fontsize(t_scmax *x, t_object *attr, long argc, t_ato
 		v = 48.;
 	x->font_size = v;
 	x->metrics_for = -1.; /* the next paint measures again */
-	jbox_redraw((t_jbox *)x);
+	if (x->created) jbox_redraw((t_jbox *)x);
 	return MAX_ERR_NONE;
 }
 
@@ -2210,7 +2210,7 @@ static void scmax_apply_theme(t_scmax *x, const sc_code::Theme *t, t_dictionary 
 		x->barhighlight = sc_to_jrgba(t->barhighlight);
 	x->theme = gensym((char *)t->name); /* the canonical name, not what the user typed */
 	if (!keep)
-		jbox_redraw((t_jbox *)x); /* at creation Max paints anyway (that is why `keep`) */
+		if (x->created) jbox_redraw((t_jbox *)x); /* at creation Max paints anyway (that is why `keep`) */
 }
 
 /* The names, for the two messages that report a problem / the list. */
@@ -2289,7 +2289,7 @@ static void scmax_insert_drop(t_scmax *x, const std::vector<std::string> &names)
 	scmax_after_key(x, line_before);
 	if (x->autowrite)
 		scmax_autowrite_poke(x);
-	jbox_redraw((t_jbox *)x);
+	if (x->created) jbox_redraw((t_jbox *)x);
 }
 
 /* Same body for the locked and the unlocked patcher: in both cases the answer is
@@ -3165,7 +3165,7 @@ static void scmax_compl_accept(t_scmax *x) {
 	scmax_after_key(x, line_before);
 	if (x->autowrite && x->buf->length() != len)
 		scmax_autowrite_poke(x);
-	jbox_redraw((t_jbox *)x);
+	if (x->created) jbox_redraw((t_jbox *)x);
 }
 
 /* S6c — the argument TEMPLATE of the IDE. Inside `SinOsc.ar(` Tab writes the name
@@ -3693,7 +3693,7 @@ static long scmax_key(t_scmax *x, t_object *patcherview, long keycode, long modi
 	 * a letter is its ASCII and without ⌘ it has to remain printable text. */
 	if (cmd && scmax_command_key(x, keycode, shift)) {
 		scmax_after_key(x, line_before);
-		jbox_redraw((t_jbox *)x);
+		if (x->created) jbox_redraw((t_jbox *)x);
 		return 1;
 	}
 
@@ -3705,7 +3705,7 @@ static long scmax_key(t_scmax *x, t_object *patcherview, long keycode, long modi
 	const bool space_key = (keycode == 32 || keycode == 49 || textcharacter == 32);
 	if (!cmd && (ctrl || alt) && space_key) {
 		scmax_compl_toggle(x);
-		jbox_redraw((t_jbox *)x);
+		if (x->created) jbox_redraw((t_jbox *)x);
 		return 1;
 	}
 
@@ -3876,7 +3876,7 @@ static long scmax_key(t_scmax *x, t_object *patcherview, long keycode, long modi
 				scmax_compl_cycle_by(x, -1);
 			else
 				scmax_compl_accept(x);
-			jbox_redraw((t_jbox *)x);
+			if (x->created) jbox_redraw((t_jbox *)x);
 			return 1;
 		}
 		if (x->readonly)
@@ -3897,7 +3897,7 @@ static long scmax_key(t_scmax *x, t_object *patcherview, long keycode, long modi
 	case K_ESC:
 		if (x->compl_open) {
 			scmax_compl_close(x);
-			jbox_redraw((t_jbox *)x);
+			if (x->created) jbox_redraw((t_jbox *)x);
 			return 1;
 		}
 		return 0;
@@ -3942,7 +3942,7 @@ static long scmax_key(t_scmax *x, t_object *patcherview, long keycode, long modi
 	/* All of the keyboard repaints: the change can be text or just the caret. The
 	 * cost is measured in S4 with 1000 lines (there only the visible lines are
 	 * painted). */
-	jbox_redraw((t_jbox *)x);
+	if (x->created) jbox_redraw((t_jbox *)x);
 	return 1;
 }
 
@@ -3958,12 +3958,12 @@ static long scmax_keyfilter(t_scmax *x, t_object *patcherview, long *keycode, lo
 
 static void scmax_focusgained(t_scmax *x, t_object *patcherview) {
 	x->focused = 1;
-	jbox_redraw((t_jbox *)x);
+	if (x->created) jbox_redraw((t_jbox *)x);
 }
 
 static void scmax_focuslost(t_scmax *x, t_object *patcherview) {
 	x->focused = 0;
-	jbox_redraw((t_jbox *)x);
+	if (x->created) jbox_redraw((t_jbox *)x);
 }
 
 /* S1: the click only took focus. S2: it places the caret, and with
@@ -4119,7 +4119,7 @@ static void scmax_menu_action(t_scmax *x, int item) {
 		return;
 	}
 	scmax_after_key(x, line_before); /* invalida highlight / autowrite / redraw */
-	jbox_redraw((t_jbox *)x);
+	if (x->created) jbox_redraw((t_jbox *)x);
 }
 
 /* Right click: the menu is built on the fly (no need to cache it: a right click is
@@ -4221,7 +4221,7 @@ static long scmax_mousedown(t_scmax *x, t_object *patcherview, t_pt pt, long mod
 			}
 			x->sb_drag = 1;
 			x->dragging = 0;
-			jbox_redraw((t_jbox *)x);
+			if (x->created) jbox_redraw((t_jbox *)x);
 			return 0;
 		}
 	}
@@ -4255,7 +4255,7 @@ static long scmax_mousedown(t_scmax *x, t_object *patcherview, t_pt pt, long mod
 	}
 
 	x->dragging = 1;
-	jbox_redraw((t_jbox *)x);
+	if (x->created) jbox_redraw((t_jbox *)x);
 	return 0; /* a click in the text has no Max default to consume */
 }
 
@@ -4265,20 +4265,20 @@ static void scmax_mousedrag(t_scmax *x, t_object *patcherview, t_pt pt, long mod
 	if (x->sb_drag) {
 		const sc_code::ScrollMetrics m = scmax_metrics(x);
 		x->scroll.drag_thumb_to(pt.y - x->title_h - PAD_Y - x->sb_grab, m);
-		jbox_redraw((t_jbox *)x);
+		if (x->created) jbox_redraw((t_jbox *)x);
 		return;
 	}
 	x->dragging = 1;
 	scmax_autoscroll_drag(x, &pt); /* selection longer than the box */
 	x->buf->move_caret(scmax_offset_at(x, pt), true); /* the anchor stays where the click was born */
-	jbox_redraw((t_jbox *)x);
+	if (x->created) jbox_redraw((t_jbox *)x);
 }
 
 static void scmax_mouseup(t_scmax *x, t_object *patcherview, t_pt pt, long modifiers) {
 	x->dragging = 0;
 	x->sb_drag = 0;
 	x->bar_grab = 0;
-	jbox_redraw((t_jbox *)x); /* clears the thumb highlight */
+	if (x->created) jbox_redraw((t_jbox *)x); /* clears the thumb highlight */
 }
 
 /* Wheel / trackpad. In Max, delta_y > 0 = wheel up ⇒ the content goes down ⇒ the
@@ -4294,5 +4294,5 @@ static void scmax_mousewheel(t_scmax *x, t_object *patcherview, t_pt pt, long mo
 	/* Pixels = delta (Max units) × line height × `@scrollspeed`: the trackpad delta
 	 * comes in small units (0.9.1). */
 	x->scroll.scroll_by(-delta_y * x->line_h * x->scrollspeed, m);
-	jbox_redraw((t_jbox *)x);
+	if (x->created) jbox_redraw((t_jbox *)x);
 }

@@ -250,6 +250,13 @@ t = t.replace("""static void scmax_free(t_scmax *x) {
 	dsp_freejbox((t_pxjbox *)x);
 	/* A pending autowrite is not lost when the object is deleted. */""", 1)
 
+# Creation crash guard: setters run inside attr_dictionary_process, before
+# jbox_ready / before the object is in a patcher; jbox_redraw there dereferences
+# invalid patcher state (isbpatcher -> EXC_BAD_ACCESS, seen in Max crash
+# reports 2026-12-25). Max paints the box once creation finishes, so skip.
+t = t.replace("jbox_redraw((t_jbox *)x)", "if (x->created) jbox_redraw((t_jbox *)x)")
+assert "if (x->created) jbox_redraw" in t, "redraw guard not applied"
+
 # Safety: no outlet references should remain.
 assert "out_eval" not in t, "out_eval left in generated file"
 assert "outlet_anything(x->out_eval" not in t, "eval outlet left in generated file"
