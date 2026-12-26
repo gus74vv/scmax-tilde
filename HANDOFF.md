@@ -113,7 +113,7 @@ raro en Max.) Solo nombres limpios, sin variantes “for Powerline”.
   sistema. Solo clases (mayúscula inicial), validadas contra el índice
   cuando está cargado. `⌘D` no sirve: en Max duplica el objeto (verificado
   en `../sc` SMOKE.md). `⌘⇧D` sí llega a `scmax_key`.
-- **Ayuda de métodos** (26-dic-2026, sin verificar en Max): con el caret
+- **Ayuda de métodos verificada en Max** (26-dic-2026): con el caret
   sobre cualquier identificador minúsculo (p. ej. `exprand` en
   `Array.exprand` o en `x.exprand`), `⌘⇧D` abre el índice global de
   métodos `https://doc.sccode.org/Overviews/Methods.html#exprand` — el
