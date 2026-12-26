@@ -12,22 +12,20 @@
   desarrollo aislado en este repo, primer spike = eval + audio, resize libre
   mín. 320×120 / default 420×140, `World` compartido, mensajes de `sc3~`
   conservados.
-- **Compila**: `external/build/scmax~` (Mach-O arm64, 3.8 MB) ✅ — binario
-  suelto, **no** bundle instalado todavía.
-- **Pendiente**: `./external/build.sh` nunca se corrió. Fallará en
-  `scripts/stage_bundle.sh` porque este repo aún no tiene
-  `phase1/compat/SCMaxCompat` ni `licenses/` (ver `docs/BUILD.md`).
+- **Bundle instalado** ✅ (26-dic-2026): `~/Documents/Max 9/Library/scmax~.mxo`
+  (12 MB, arm64, minos 11.0). Gate verde:
+  `check_bundle.sh ... arm64 11.0 --self-contained` → OK payload
+  (library, 26 ugens, sounds, HID + libsndfile).
+  La copia de `phase1/compat/SCMaxCompat` y `licenses/` en este repo
+  (verbatim desde `../sc` @ `ee05295`) resolvió el bloqueante del bundle.
 - **Sin probar en Max**: cero verificación runtime. El primer objetivo es
   probarlo, no agregar features.
-- **Último commit**: `c88f36e` (docs: require codemode in repo AGENTS).
-  Todo lo durable está commiteado; `git status` limpio.
+- **Último commit**: `34e0d94` (pi-vcc notes). Todo lo durable está
+  commiteado; `git status` limpio.
 
 ## Próximos pasos (en orden)
 
-1. **Cerrar el bundle**: copiar `../sc/phase1/compat/SCMaxCompat` y
-   `../sc/licenses` a este repo (o parchear `stage_bundle.sh`), correr
-   `./external/build.sh` y gatear con `check_bundle.sh --self-contained`.
-2. **Probar en Max** (patch nuevo, sin `sc3~`/`sc_code`):
+1. **Probar en Max** (patch nuevo, sin `sc3~`/`sc_code`):
    - `[scmax~]` → `open` (o `bang`) → escribir código, `⌘⏎` evalúa y suena
      de ese mismo box. `info` muestra estado.
    - Dos instancias: `[scmax~ 2 0]` y `[scmax~ 2 2]` (buses por instancia).
