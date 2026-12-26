@@ -42,9 +42,8 @@
   `scmax_bus_set`, rechazan cambios tardíos como `@ins`), y lectura del
   diccionario guardado en `scmax_new` **antes** de crear los outlets.
   Bonus: `@ins` también quedó `CLASS_ATTR_SAVE` (misma raíz). Bundle
-  reinstalado, gates verdes. **Pendiente: verificar en Max** — crear
-  `[scmax~]` y `[scmax~ 2 2]`, guardar, reabrir y confirmar
-  `nchan=2 bus=2` en la segunda.
+  reinstalado, gates verdes. **Verificado en Max** (26-dic-2026): guardar
+  y reabrir conserva `nchan`/`bus` en ambas instancias.
 
 ## Próximos pasos (en orden)
 
