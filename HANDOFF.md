@@ -107,6 +107,12 @@ raro en Max.) Solo nombres limpios, sin variantes “for Powerline”.
    (divergencia registrada en `docs/PROVENANCE.md`). La segunda instancia
    muestra el estado global del World y se attacha lazy al evaluar:
    comportamiento aceptado, sin distinción visual por ahora.]
+5. **Dirty al editar texto** [HECHO y verificado en Max, 26-dic-2026,
+   `feat/server-strip`]: las ediciones en el editor marcan el patcher
+   como modificado vía `jpatcher_set_dirty(((t_jbox *)x)->b_patcher, 1)`
+   en los sitios de mutación (con chequeo de longitud para no ensuciar
+   al mover el caret). `object_attr_touch` no sirve para esto; el texto
+   vive en el diccionario de `jsave`, no en un atributo.
 
 ## Reglas duras
 
