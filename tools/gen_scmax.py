@@ -32,6 +32,17 @@ engine = re.sub(r"\bsc3_", "scmax_", engine)
 engine = engine.replace("SC3_TILDE_VERSION", "SCMAX_VERSION")
 engine = engine.replace("sc3~", "scmax~")
 engine = engine.replace("((t_pxobject *)x)", "((t_pxjbox *)x)")
+# `bang` must not dump twice: scmax_open already dumps on the attach path
+# (and the boot path dumps once at ready, in scmax_flush), so the
+# unconditional report_status fired a second, stale `booting` dump.
+engine = engine.replace(
+    "\tif (!x->opened || Sc3Engine::instance().status().failed)\n"
+    "\t\tscmax_open(x);\n"
+    "\tscmax_report_status(x);",
+    "\tif (!x->opened || Sc3Engine::instance().status().failed)\n"
+    "\t\tscmax_open(x); /* attach dumps; boot dumps once at ready */\n"
+    "\telse\n"
+    "\t\tscmax_report_status(x);", 1)
 
 # --- editor part -------------------------------------------------------------
 t = editor

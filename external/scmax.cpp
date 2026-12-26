@@ -820,8 +820,9 @@ static void scmax_bang(t_scmax *x)
 	   `bang` boots only when nothing is up yet (open() is idempotent and also
 	   retries a failed boot); then, like `info`, it posts the state. */
 	if (!x->opened || Sc3Engine::instance().status().failed)
-		scmax_open(x);
-	scmax_report_status(x);
+		scmax_open(x); /* attach dumps; boot dumps once at ready */
+	else
+		scmax_report_status(x);
 }
 
 static void scmax_info(t_scmax *x)
