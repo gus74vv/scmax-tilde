@@ -2739,7 +2739,6 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv) {
 	x->theme = NULL; /* 0.9.13: the preset (@theme); NULL = the factory one */
 
 	attr_dictionary_process((t_object *)x, d); /* box attributes (rect, …) */
-	x->created = 1;
 	/* 0.9.13: the palette, AFTER the attributes: a color written by hand in the box (or
 	 * restored from a saved patch) is an override and the preset only fills in what the
 	 * dictionary does not mention. When `@theme` came in the dictionary its
@@ -2750,6 +2749,7 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv) {
 	 * nothing. */
 	scmax_jload(x, d);
 	jbox_ready((t_jbox *)x);
+	x->created = 1;
 	return x;
 }
 

@@ -231,9 +231,11 @@ t = t.replace("""	jbox_new((t_jbox *)x, flags, argc, argv);
 	x->pump_running = 0;
 	/* SPIKE: min size 320x120 decided, not yet enforced (no jbox min-size API). */""", 1)
 
-# After attr_dictionary_process: engine attrs applied, inlets fixed.
-t = t.replace("\tattr_dictionary_process((t_object *)x, d); /* box attributes (rect, …) */",
-              "\tattr_dictionary_process((t_object *)x, d); /* box attributes (rect, …) */\n\tx->created = 1;", 1)
+# `created` flips only once creation fully finished (after jbox_ready): it
+# gates both the late-@ins rejection and every jbox_redraw. Setting it right
+# after attr_dictionary_process still redraws from scmax_jload, before the
+# object is in a patcher (isbpatcher dereferences NULL, crash 2026-12-25).
+t = t.replace("\tjbox_ready((t_jbox *)x);", "\tjbox_ready((t_jbox *)x);\n\tx->created = 1;", 1)
 
 # scmax_free: engine teardown first.
 t = t.replace("""static void scmax_free(t_scmax *x) {
