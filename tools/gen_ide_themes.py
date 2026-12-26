@@ -124,7 +124,21 @@ def emit(rows):
         "",
         "namespace sc_code {",
         "",
-        "RGBA rgba(const char *s); /* defined in sc_theme.cpp */",
+        "#include <cstdio>",
+        "",
+        "/* Local copy of sc_theme.cpp's rgba() (it lives in an anonymous",
+        " * namespace there, so it cannot be called from here). */",
+        "static inline RGBA ide_rgba(const char *s) {",
+        "\tdouble v[4] = {0., 0., 0., 1.};",
+        "\tconst int n = s ? std::sscanf(s, \"%lf %lf %lf %lf\", &v[0], &v[1], &v[2], &v[3]) : 0;",
+        "\tRGBA c;",
+        "\tc.r = v[0] < 0. ? 0. : (v[0] > 1. ? 1. : v[0]);",
+        "\tc.g = v[1] < 0. ? 0. : (v[1] > 1. ? 1. : v[1]);",
+        "\tc.b = v[2] < 0. ? 0. : (v[2] > 1. ? 1. : v[2]);",
+        "\tc.a = n >= 4 ? (v[3] < 0. ? 0. : (v[3] > 1. ? 1. : v[3])) : 1.;",
+        "\treturn c;",
+        "}",
+        "",
         "",
         "static const Theme kIdeThemes[] = {",
     ]
@@ -134,7 +148,7 @@ def emit(rows):
                     "primitive", "klass", "symbol", "string", "charlit", "number",
                     "envvar", "comment", "bracket", "op", "match", "blink",
                     "bar", "barhighlight"):
-            lines.append(f'\t\trgba("{r[key]}"), /* {key} */')
+            lines.append(f'\t\tide_rgba("{r[key]}"), /* {key} */')
         lines.append("\t},")
     if not rows:
         lines.append("\t/* no themes: sc_ide_conf.yaml missing or empty */")
