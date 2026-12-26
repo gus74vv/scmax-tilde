@@ -49,6 +49,31 @@ t = t.replace(""" *   - evaluation: emits `eval <code>` (ONE symbol) to the `sc3
  *     patch). The engine half of this file is the body of `sc3_tilde.cpp`.""")
 t = t.replace('#define SC_CODE_VERSION "0.9.14"', '#define SCMAX_VERSION "0.1.0-spike"')
 t = t.replace('#define SC_TITLE_TEXT "sclang"', '#define SC_TITLE_TEXT "SCLang"')
+# Auto-generate the index when missing (merged object: the engine is in-process,
+# unlike sc_code which could only emit through the outlet). State field + init.
+t = t.replace("\tlong index_warned;          /* the \"never generated\" notice goes once per object */",
+              "\tlong index_warned;          /* the \"never generated\" notice goes once per object */\n"
+              "\tlong index_auto_requested;  /* 1 once auto-generation was emitted (engine open) */")
+t = t.replace("\tx->index_warned = 0;", "\tx->index_warned = 0;\n\tx->index_auto_requested = 0;")
+# In scmax_index_refresh: generate automatically when the file is missing and
+# the engine is open (once); keep the `index` message as manual override.
+t = t.replace("\t\t/* Never generated: ONE notice per object (the index is shared by the whole\n"
+              "\t\t * installation, so generating it from any `sc_code` fixes this one too). */",
+              "\t\t/* Never generated. scmax~ has the engine in-process (sc_code could not\n"
+              "\t\t * do this): generate it ourselves, once, when the engine is open. */")
+t = t.replace("\t\tif (!x->index_warned) {\n"
+              "\t\t\tx->index_warned = 1;\n"
+              "\t\t\tobject_post((t_object *)x, \"call aid: no index yet — send `index` to write %s\",\n"
+              "\t\t\t\t\t\tpath.c_str());\n"
+              "\t\t}", 
+              "\t\tif (!x->index_auto_requested && x->opened && Sc3Engine::instance().isReady()) {\n"
+              "\t\t\tx->index_auto_requested = 1;\n"
+              "\t\t\tobject_post((t_object *)x, \"call aid: no index yet — generating %s automatically\", path.c_str());\n"
+              "\t\t\tSc3Engine::instance().eval(sc_code::index_generator_code(path));\n"
+              "\t\t} else if (!x->index_warned) {\n"
+              "\t\t\tx->index_warned = 1;\n"
+              "\t\t\tobject_post((t_object *)x, \"call aid: no index yet — open the engine (or send `index`) to write %s\", path.c_str());\n"
+              "\t\t}")
 
 # Includes for the engine half.
 t = t.replace('#include "jgraphics.h"',

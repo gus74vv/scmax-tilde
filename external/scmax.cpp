@@ -247,6 +247,7 @@ typedef struct _sc_code {
 	long index_mtime;           /* stamp of the dump as last read */
 	long long index_size;
 	long index_warned;          /* the "never generated" notice goes once per object */
+	long index_auto_requested;  /* 1 once auto-generation was emitted (engine open) */
 
 	/* --- S6c step 2b: the bottom bar ------------------------------ */
 	long callaid;               /* 1 = reserved bar with the signature (default 1) */	double bar_h;               /* bar height in px (0 = no bar, from scmax_bar_height) */
@@ -1989,12 +1990,15 @@ static void scmax_index_refresh(t_scmax *x) {
 	long mtime = 0;
 	long long size = 0;
 	if (!scmax_file_stamp(path, &mtime, &size)) {
-		/* Never generated: ONE notice per object (the index is shared by the whole
-		 * installation, so generating it from any `sc_code` fixes this one too). */
-		if (!x->index_warned) {
+		/* Never generated. scmax~ has the engine in-process (sc_code could not
+		 * do this): generate it ourselves, once, when the engine is open. */
+		if (!x->index_auto_requested && x->opened && Sc3Engine::instance().isReady()) {
+			x->index_auto_requested = 1;
+			object_post((t_object *)x, "call aid: no index yet — generating %s automatically", path.c_str());
+			Sc3Engine::instance().eval(sc_code::index_generator_code(path));
+		} else if (!x->index_warned) {
 			x->index_warned = 1;
-			object_post((t_object *)x, "call aid: no index yet — send `index` to write %s",
-						path.c_str());
+			object_post((t_object *)x, "call aid: no index yet — open the engine (or send `index`) to write %s", path.c_str());
 		}
 		return;
 	}
@@ -2719,6 +2723,7 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv) {
 	x->index_mtime = 0;
 	x->index_size = -1;
 	x->index_warned = 0;
+	x->index_auto_requested = 0;
 	x->completer = new sc_code::Completer();
 	x->compl_open = 0;
 	x->compl_cycle = 0;

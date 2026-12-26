@@ -1,0 +1,21 @@
+{
+	"name" : "scmax",
+	"author" : "gus74vv",
+	"description" : "SuperCollider (sclang + scsynth) and an in-patch sclang code editor, merged in one Max object: scmax~",
+	"homepatcher" : "",
+	"max_version_min" : "9",
+	"max_version_max" : "none",
+	"os" : {
+		"macintosh" : {
+			"platform" : [ "aarch64" ],
+			"min_version" : "none"
+		}
+	},
+	"package_extra" : {
+		"reverse_domain" : "org.scmax",
+		"copyright" : "GPL-3.0-only"
+	},
+	"tags" : [ "supercollider", "audio", "synthesis", "live-coding" ],
+	"version" : "@VERSION@",
+	"website" : "https://github.com/gus74vv/scmax"
+}
