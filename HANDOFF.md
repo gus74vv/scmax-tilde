@@ -80,7 +80,7 @@ outlets) — **aceptado**. Verificado en Max con `tests/cleanup.maxpat`
 (una sola instancia → `mc.dac~`, sin `print`: `info` muestra
 `dsp64 numouts=2` y suenan 440/550 Hz en cada canal).
 
-## Temas del IDE + fuentes del sistema (26-dic-2026, sin verificar en Max)
+## Temas del IDE + fuentes del sistema (26-dic-2026, verificado en Max)
 
 - **Temas**: `tools/gen_ide_themes.py` convierte `sc_ide_conf.yaml`
   (`IDE.editor.themes`, 48 temas) a `external/ide_themes.h` (generado,
