@@ -793,9 +793,12 @@ t = t.replace('/* Returns true if the combination was ours', _help + '/* Returns
 # ⌘⇧D only: ⌘D alone returns false so Max keeps its duplicate-object chord.
 t = t.replace("\tcase 'z': /* 122; ⇧⌘Z = 122 + shift */", "\tcase 'd': /* 100; ⇧⌘D only — ⌘D alone is Max's duplicate */\n\t\tif (shift) {\n\t\t\tscmax_help_at_caret(x);\n\t\t\treturn true;\n\t\t}\n\t\treturn false;\n\tcase 'z': /* 122; ⇧⌘Z = 122 + shift */", 1)
 assert 'scmax_help_at_caret' in t and 'scmax_open_help' in t, 'online help not inserted'
-# `help` message (inlet): no args = word at caret, `help <Class>` = explicit.
+# `webhelp` message (inlet): no args = word at caret, `webhelp <Class>` =
+# explicit. NOT named `help`: Max's "Open <classname> help" context-menu
+# item works by sending the `help` method, so a class that defines one
+# hijacks the menu (it would open the web page instead of the .maxhelp).
 t = t.replace('\tclass_addmethod(c, (method)scmax_freeall, "freeall", 0);',
-              '\tclass_addmethod(c, (method)scmax_freeall, "freeall", 0);\n\tclass_addmethod(c, (method)scmax_help_msg, "help", A_GIMME, 0);', 1)
+              '\tclass_addmethod(c, (method)scmax_freeall, "freeall", 0);\n\tclass_addmethod(c, (method)scmax_help_msg, "webhelp", A_GIMME, 0);', 1)
 # Forward declaration with the other handlers (defined in the key section).
 t = t.replace('static long scmax_key(t_scmax *x, t_object *patcherview, long keycode, long modifiers, long textcharacter);',
               'static long scmax_key(t_scmax *x, t_object *patcherview, long keycode, long modifiers, long textcharacter);\n'

@@ -2610,7 +2610,7 @@ C74_EXPORT void ext_main(void *r) {
 	class_addmethod(c, (method)scmax_panic, "stop", 0);
 	class_addmethod(c, (method)scmax_hardstop, "hardstop", 0);
 	class_addmethod(c, (method)scmax_freeall, "freeall", 0);
-	class_addmethod(c, (method)scmax_help_msg, "help", A_GIMME, 0);
+	class_addmethod(c, (method)scmax_help_msg, "webhelp", A_GIMME, 0);
 
 	class_addmethod(c, (method)scmax_paint, "paint", A_CANT, 0);
 	class_addmethod(c, (method)scmax_key, "key", A_CANT, 0);

@@ -24,7 +24,7 @@ jload/jsave, dropfile, focus*) no son mensajes de usuario y no figuran.
 | `info` | `scmax_info` | Reporta estado del motor |
 | `console` | `scmax_console` | Espejo de salida a la consola de Max |
 | `debug` | `scmax_debug` | Dump de eval a `/tmp/scmax_eval_last.scd` (ayuda de desarrollo) |
-| `help` / `help <Clase>` / `help <método>` | `scmax_help_msg` | Abre la ayuda online de SC en el navegador: clases en `doc.sccode.org/Classes/<Clase>.html`; métodos (cualquier identificador minúsculo, sin importar el receptor) en el índice global `Overviews/Methods.html#<método>`, como el `Cmd+D` del IDE. Sin argumento usa la palabra bajo el caret. Atajo: `⌘⇧D` (`⌘D` es duplicar objeto en Max) |
+| `webhelp` / `webhelp <Clase>` / `webhelp <método>` | `scmax_help_msg` | Abre la ayuda online de SC en el navegador: clases en `doc.sccode.org/Classes/<Clase>.html`; métodos (cualquier identificador minúsculo, sin importar el receptor) en el índice global `Overviews/Methods.html#<método>`, como el `Cmd+D` del IDE. Sin argumento usa la palabra bajo el caret. Atajo: `⌘⇧D` (`⌘D` es duplicar objeto en Max). El método NO se llama `help`: el menú "Open scmax~ help" de Max envía ese método y una clase que lo define se lo roba (abriría la web en vez del `.maxhelp`) |
 
 ### Editor — conservar
 

@@ -69,6 +69,13 @@ Portado de `../sc` rama `feature/tab-reindent-selection` (`4afb00d` +
 ⇧Tab outdenta, selección preservada. (En `../sc` queda pendiente
 mergear esa rama a main — fuera de este repo.)
 
+## `help` → `webhelp` (26-dic-2026)
+
+El menú contextual "Open scmax~ help" no abría el `.maxhelp` sino la
+web: el ítem funciona enviando el método `help` al objeto, y la clase
+definía uno propio (la ayuda online de SC). Renombrado a `webhelp`
+(`⌘⇧D` intacto). Pendiente: confirmar en Max que el menú abre el help.
+
 ## Help fusionado (26-dic-2026)
 
 `tools/make_help.py` fusiona `sc3~.maxhelp` + `sc_code.maxhelp` de
@@ -171,7 +178,7 @@ raro en Max.) Solo nombres limpios, sin variantes “for Powerline”.
   (`dsp_setupjbox(x, x->ins)` + `claimInput` en `dsp64`).
 
 - **Ayuda online de clases verificada en Max** (26-dic-2026): `⌘⇧D`
-  (o mensaje `help` / `help <Clase>`) abre
+  (o mensaje `webhelp` / `webhelp <Clase>`) abre
   `https://doc.sccode.org/Classes/<Clase>.html` en el navegador del
   sistema. Solo clases (mayúscula inicial), validadas contra el índice
   cuando está cargado. `⌘D` no sirve: en Max duplica el objeto (verificado
@@ -182,8 +189,8 @@ raro en Max.) Solo nombres limpios, sin variantes “for Powerline”.
   métodos `https://doc.sccode.org/Overviews/Methods.html#exprand` — el
   equivalente online al `Cmd+D` del SC IDE (lista todas las clases que
   definen el método, sin vínculo con el receptor). Valida contra
-  `index->symbol_names()` cuando el índice está cargado. `help exprand`
-  y `help Array.exprand` (solo la parte método) también. El ancla
+  `index->symbol_names()` cuando el índice está cargado. `webhelp exprand`
+  y `webhelp Array.exprand` (solo la parte método) también. El ancla
   `#*metodo` de la página de clase se descartó a pedido: para eso se
   usa `⌘⇧D` sobre la clase directamente.
 
