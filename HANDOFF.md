@@ -69,6 +69,16 @@ Portado de `../sc` rama `feature/tab-reindent-selection` (`4afb00d` +
 ⇧Tab outdenta, selección preservada. (En `../sc` queda pendiente
 mergear esa rama a main — fuera de este repo.)
 
+## Help fusionado (26-dic-2026)
+
+`tools/make_help.py` fusiona `sc3~.maxhelp` + `sc_code.maxhelp` de
+`../sc @ e67ee56` en `external/help/scmax~.maxhelp` (9 tabs: basic,
+buses, control, input, stopping, themes, call aid, snippets, files).
+Colapsa cada par editor+engine en un solo `scmax~`, outlets a 3
+(audio multichannelsignal / error / post), `index` internalizado y
+`examples/scmax-snippets.txt` copiado de `../sc`. `build.sh` instala
+el help en `Packages/scmax/help/`. Pendiente: probar el help en Max.
+
 ## Tests headless migrados (26-dic-2026)
 
 `external/tests/engine_test.cpp` + `multi_test.cpp` portados verbatim

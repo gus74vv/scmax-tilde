@@ -72,4 +72,5 @@ jload/jsave, dropfile, focus*) no son mensajes de usuario y no figuran.
 
 1. Confirmar bajas (si las hay) y aplicarlas en `tools/gen_scmax.py`.
 2. Mode-line (#2) con los 6 contadores del server.
-3. Help file + migración de tests headless (#3).
+3. Help file + migración de tests headless (#3). [HECHO 26-dic-2026:
+   `tools/make_help.py` + gate `make -C external test` completo]
