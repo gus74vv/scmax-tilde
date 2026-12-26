@@ -59,18 +59,17 @@
   reinstalado, gates verdes. **Verificado en Max** (26-dic-2026): guardar
   y reabrir conserva `nchan`/`bus` en ambas instancias.
 
-## Decisión pendiente (implementar en la próxima sesión)
+## Decisión implementada y verificada (26-dic-2026)
 
-**Outlet único `multichannelsignal` en `scmax~`** (decidido 26-dic-2026):
-los N outlets `signal` repartidos por todo el ancho del box son
-estéticamente inaceptables. Cambio: un solo `outlet_new(x,
-"multichannelsignal")` + método `multichanneloutputs` que devuelve
-`x->nchan` (Max expande el cordón: `perform64` recibe `numouts=nchan` y
-`outs[ch]` igual que hoy — **no se toca**). Actualizar `scmax_assist`.
-Breaking change en patches guardados (4→3 outlets; cables por índice
-caen en `error` en silencio) — **aceptado**: pocos patches, y
-`mc.live.gain~` existe para el cordón. Verificar `dspNumouts=nchan` en
-`info` y regenerar `tests/cleanup.maxpat` (cablear un solo outlet).
+**Outlet único `multichannelsignal` en `scmax~`** (rama
+`feat/multichannelsignal-outlet`, mergeada a `master`): un solo
+`outlet_new(x, "multichannelsignal")` + método `scmax_multichanneloutputs`
+que devuelve `x->nchan` (Max expande el cordón: `perform64` recibe
+`numouts=nchan` y `outs[ch]` — **no se tocó**). `scmax_assist` actualizado
+(audio=0, error=1, post=2). Breaking change en patches guardados (4→3
+outlets) — **aceptado**. Verificado en Max con `tests/cleanup.maxpat`
+(una sola instancia → `mc.dac~`, sin `print`: `info` muestra
+`dsp64 numouts=2` y suenan 440/550 Hz en cada canal).
 
 ## Próximos pasos (en orden)
 
