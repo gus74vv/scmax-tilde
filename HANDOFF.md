@@ -80,6 +80,19 @@ outlets) — **aceptado**. Verificado en Max con `tests/cleanup.maxpat`
 (una sola instancia → `mc.dac~`, sin `print`: `info` muestra
 `dsp64 numouts=2` y suenan 440/550 Hz en cada canal).
 
+## Temas del IDE + fuentes del sistema (26-dic-2026, sin verificar en Max)
+
+- **Temas**: `tools/gen_ide_themes.py` convierte `sc_ide_conf.yaml`
+  (`IDE.editor.themes`, 48 temas) a `external/ide_themes.h` (generado,
+  corrido por `gen_scmax.py`); el setter de `@theme` busca ahí tras los
+  7 built-in y el enum/`themes` los lista. Mapeo IDE→21 roles con
+  derivaciones documentadas en el script (caret/op = text, bar =
+  bg oscurecido, match/blink = searchResult con alpha). `../sc` intacto.
+- **`@font`**: ya no es lista curada de 11 monospace: enumera todas las
+  familias instaladas con `NSFontManager` (`external/sc_fonts.mm`,
+  AppKit ya linkeado). Key = nombre con espacios → `-`; el setter
+  acepta key o nombre. Default `Menlo`.
+
 ## `@font` (26-dic-2026, verificado en Max)
 
 Lista curada de monospace, espejo de `@theme`: `@font <key>` con enum en

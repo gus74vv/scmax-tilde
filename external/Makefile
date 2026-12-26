@@ -26,7 +26,7 @@ BIN := build/scmax~
 CORE_SRC := sc_lexer.cpp sc_region.cpp sc_buffer.cpp sc_indent.cpp sc_scroll.cpp sc_highlight.cpp \
             sc_bracket.cpp sc_wrap.cpp sc_blink.cpp sc_snip.cpp sc_path.cpp sc_index.cpp \
             sc_call.cpp sc_bar.cpp sc_complete.cpp sc_theme.cpp
-UI_SRC   := scmax.cpp sc_clipboard.mm sc_filedialog.mm
+UI_SRC   := scmax.cpp sc_clipboard.mm sc_filedialog.mm sc_fonts.mm
 
 # --- libsndfile copied from SC.app (same rule as ../sc/external/Makefile) ---
 $(SNDFILE):
@@ -58,7 +58,7 @@ $(BIN): scmax.cpp Sc3Engine.cpp Sc3Engine.h Sc3LangClient.h sc.mk $(SNDFILE) bui
 	    -bundle -undefined dynamic_lookup \
 	    -F"$(MSPINC)" -framework MaxAudioAPI \
 	    -framework AppKit -framework UniformTypeIdentifiers \
-	    scmax.cpp Sc3Engine.cpp $(CORE_SRC) sc_clipboard.mm sc_filedialog.mm \
+	    scmax.cpp Sc3Engine.cpp $(CORE_SRC) sc_clipboard.mm sc_filedialog.mm sc_fonts.mm \
 	    build/jpatcher_syms.o \
 	    $(SC_LIBS) $(EXTRA_LDFLAGS) \
 	    -o $@

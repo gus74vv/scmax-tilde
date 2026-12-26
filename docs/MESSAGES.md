@@ -30,8 +30,8 @@ jload/jsave, dropfile, focus*) no son mensajes de usuario y no figuran.
 
 | Mensaje | Handler | Rol |
 |---|---|---|
-| `theme <key>` / `themes` | `scmax_theme_msg` / `scmax_themes_msg` | Preset de colores + listado (espejo de `@theme`) |
-| `font <key>` / `fonts` | `scmax_font_msg` / `scmax_fonts_msg` | Familia monospace + listado (espejo de `@font`) |
+| `theme <key>` / `themes` | `scmax_theme_msg` / `scmax_themes_msg` | Preset de colores + listado (espejo de `@theme`): los 7 built-in de `../sc` + los temas del IDE (`sc_ide_conf.yaml` vía `tools/gen_ide_themes.py` → `external/ide_themes.h`, regenerado por `gen_scmax.py`) |
+| `font <key>` / `fonts` | `scmax_font_msg` / `scmax_fonts_msg` | Familia instalada + listado (espejo de `@font`): todas las familias del sistema (`NSFontManager` en `external/sc_fonts.mm`); la key es el nombre con espacios → `-` |
 | `snippets <path>` | `scmax_snippets_msg` | Carga el archivo de snippets (`@snippets`); wrapper de mensaje por la misma razón que `theme` (el atributo solo no garantiza el mensaje) |
 | `scrollspeed <v>` | `scmax_scrollspeed_msg` | Wrapper de `@scrollspeed` |
 

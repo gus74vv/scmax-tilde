@@ -13,12 +13,16 @@ Snapshot merge (no edits to ../sc):
 Run:  python3 tools/gen_scmax.py
 """
 import re
+import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SC = ROOT.parent / "sc" / "external"
 OUT = ROOT / "external" / "scmax.cpp"
+
+# IDE editor themes (sc_ide_conf.yaml) -> external/ide_themes.h, first.
+subprocess.run([sys.executable, str(ROOT / "tools" / "gen_ide_themes.py")], check=True)
 
 editor = (SC / "sc_code" / "sc_code.cpp").read_text()
 engine_src = (SC / "sc3_tilde.cpp").read_text().splitlines(keepends=True)
@@ -949,32 +953,35 @@ t = t.replace('\tclass_addmethod(c, (method)scmax_mouseenter, "mouseenter", A_CA
               '\tclass_addmethod(c, (method)scmax_mouseenter, "mouseenter", A_CANT, 0);\n\tclass_addmethod(c, (method)scmax_mousemove, "mousemove", A_CANT, 0);', 1)
 assert 'scmax_mousemove' in t and 'JMOUSE_CURSOR_POINTINGHAND' in t
 
-# @font: curated monospace families (mirrors @theme). Keys are single tokens
-# (the Inspector enum is space-separated); families may contain spaces.
-# Unknown names are rejected, like @theme; paint falls back to Menlo.
+# @font: every installed family (NSFontManager via external/sc_fonts.mm).
+# Keys are single tokens (the Inspector enum is space-separated): the family
+# name with spaces folded to '-'. Unknown names are rejected, like @theme;
+# paint falls back to Menlo.
 t = t.replace("\tt_symbol *theme;            /* @theme: canonical name of the preset in use (0.9.13) */",
               "\tt_symbol *theme;            /* @theme: canonical name of the preset in use (0.9.13) */\n"
               "\tt_symbol *font;             /* @font: curated monospace key (see scmax_font_family) */", 1)
 assert "t_symbol *font;" in t, "@font field not added"
 
-_font_block = '''/* --- @font: curated monospace families (mirrors @theme) ------------------- */
-/* Keys are single tokens (the Inspector enum is space-separated); the family
- * passed to jgraphics may contain spaces. The setter accepts either, stores
- * the key, and rejects unknown names without changing anything. */
-struct scmax_font_entry { const char *key; const char *family; };
-static const scmax_font_entry kScmaxFonts[] = {
-\t{"menlo", "Menlo"},
-\t{"monaco", "Monaco"},
-\t{"sfmono", "SF Mono"},
-\t{"courier", "Courier"},
-\t{"couriernew", "Courier New"},
-\t{"jetbrainsmono", "JetBrains Mono"},
-\t{"hack", "Hack"},
-\t{"consolas", "Consolas"},
-\t{"spacemono", "Space Mono"},
-\t{"ptmono", "PT Mono"},
-\t{"andalemono", "Andale Mono"},
-};
+_font_block = '''/* --- @font: every installed family (mirrors @theme) ----------------------- */
+/* Keys are single tokens (the Inspector enum is space-separated): the family
+ * name with spaces folded to '-'. The setter accepts the key or the family
+ * name, stores the key, and rejects unknown names without changing anything.
+ * If AppKit enumeration fails, fall back to the classic monospace list. */
+struct scmax_font_entry { std::string key; std::string family; };
+static std::vector<scmax_font_entry> scmax_font_table() {
+\tstatic std::vector<scmax_font_entry> cache;
+\tif (!cache.empty()) return cache;
+\tstd::vector<std::string> fams = scmax_font_families();
+\tif (fams.empty())
+\t\tfams = {"Menlo", "Monaco", "SF Mono", "Courier", "Courier New",
+\t\t\t"JetBrains Mono", "Hack", "Consolas", "Space Mono", "PT Mono", "Andale Mono"};
+\tfor (const std::string &f : fams) {
+\t\tstd::string key = f;
+\t\tfor (char &c : key) if (c == ' ') c = '-';
+\t\tcache.push_back({key, f});
+\t}
+\treturn cache;
+}
 static bool scmax_font_ci_eq(const char *a, const char *b) {
 \tif (!a || !b) return false;
 \twhile (*a && *b) {
@@ -988,19 +995,19 @@ static bool scmax_font_ci_eq(const char *a, const char *b) {
 }
 static const scmax_font_entry *scmax_font_find(const char *name) {
 \tif (!name) return NULL;
-\tfor (const auto &e : kScmaxFonts)
-\t\tif (scmax_font_ci_eq(name, e.key) || scmax_font_ci_eq(name, e.family))
+\tfor (const auto &e : scmax_font_table())
+\t\tif (scmax_font_ci_eq(name, e.key.c_str()) || scmax_font_ci_eq(name, e.family.c_str()))
 \t\t\treturn &e;
 \treturn NULL;
 }
-static const char *scmax_font_family(const char *key) {
+static std::string scmax_font_family(const char *key) {
 \tconst scmax_font_entry *e = scmax_font_find(key);
-\treturn e ? e->family : "Menlo"; /* unknown: fall back, never crash paint */
+\treturn e ? e->family : std::string("Menlo"); /* unknown: fall back, never crash paint */
 }
 static void scmax_font_keys(std::string *out) {
-\tfor (size_t i = 0; i < sizeof(kScmaxFonts) / sizeof(kScmaxFonts[0]); ++i) {
-\t\tif (i) out->append(" ");
-\t\tout->append(kScmaxFonts[i].key);
+\tfor (const auto &e : scmax_font_table()) {
+\t\tif (!out->empty()) out->append(" ");
+\t\tout->append(e.key);
 \t}
 }
 static t_max_err scmax_set_font(t_scmax *x, t_object *attr, long argc, t_atom *argv) {
@@ -1010,10 +1017,11 @@ static t_max_err scmax_set_font(t_scmax *x, t_object *attr, long argc, t_atom *a
 \tconst scmax_font_entry *e = scmax_font_find(name);
 \tif (!e) {
 \t\tstd::string list; scmax_font_keys(&list);
+\t\tif (list.size() > 200) { list.resize(200); list += " ..."; } /* hundreds of families: do not flood */
 \t\tobject_error((t_object *)x, "font: there is no \\"%s\\" (available: %s)", name, list.c_str());
 \t\treturn MAX_ERR_NONE;
 \t}
-\tx->font = gensym((char *)e->key); /* canonical key, not what the user typed */
+\tx->font = gensym((char *)e->key.c_str()); /* canonical key, not what the user typed */
 \tx->metrics_for = -1.; /* the next paint measures again (new face, new metrics) */
 \tif (x->created) jbox_redraw((t_jbox *)x);
 \treturn MAX_ERR_NONE;
@@ -1030,11 +1038,11 @@ assert "static t_max_err scmax_set_font" in t, "@font setter not added"
 
 t = t.replace("\tx->theme = NULL; /* 0.9.13: the preset (@theme); NULL = the factory one */",
               "\tx->theme = NULL; /* 0.9.13: the preset (@theme); NULL = the factory one */\n"
-              "\tx->font = gensym(\"menlo\"); /* @font: default; attr_dictionary_process may override */", 1)
-assert 'x->font = gensym("menlo")' in t, "@font default not added"
+              "\tx->font = gensym(\"Menlo\"); /* @font: default; attr_dictionary_process may override */", 1)
+assert 'x->font = gensym("Menlo")' in t, "@font default not added"
 
 t = t.replace('jgraphics_select_font_face(g, "Menlo", JGRAPHICS_FONT_SLANT_NORMAL, JGRAPHICS_FONT_WEIGHT_NORMAL);',
-              'jgraphics_select_font_face(g, scmax_font_family(x->font ? x->font->s_name : "menlo"), JGRAPHICS_FONT_SLANT_NORMAL, JGRAPHICS_FONT_WEIGHT_NORMAL);', 1)
+              'jgraphics_select_font_face(g, scmax_font_family(x->font ? x->font->s_name : "Menlo").c_str(), JGRAPHICS_FONT_SLANT_NORMAL, JGRAPHICS_FONT_WEIGHT_NORMAL);', 1)
 assert 'scmax_font_family(x->font' in t, "paint not using @font"
 
 t = t.replace("\tstd::string theme_menu;\n\tscmax_theme_names(&theme_menu);",
@@ -1044,14 +1052,71 @@ assert 'scmax_font_keys(&font_menu)' in t, "@font menu not built"
 
 t = t.replace('\tCLASS_ATTR_DEFAULT_SAVE(c, "fontsize", 0, "12.");',
               '\tCLASS_ATTR_DEFAULT_SAVE(c, "fontsize", 0, "12.");\n\n'
-              '\t/* --- @font: curated monospace list (enum from the table above) --- */\n'
+              '\t/* --- @font: all installed families (enum from NSFontManager) --- */\n'
               '\tCLASS_ATTR_SYM(c, "font", 0, t_scmax, font);\n'
               '\tCLASS_ATTR_ACCESSORS(c, "font", NULL, (method)scmax_set_font);\n'
-              '\tCLASS_ATTR_DEFAULT_SAVE(c, "font", 0, "menlo");\n'
+              '\tCLASS_ATTR_DEFAULT_SAVE(c, "font", 0, "Menlo");\n'
               '\tCLASS_ATTR_ENUM(c, "font", 0, font_menu.c_str());\n'
               '\tclass_addmethod(c, (method)scmax_font_msg, "font", A_SYM, 0);\n'
               '\tclass_addmethod(c, (method)scmax_fonts_msg, "fonts", 0);', 1)
 assert 'CLASS_ATTR_ENUM(c, "font"' in t and 'scmax_fonts_msg' in t, "@font registration not added"
+
+# --- IDE themes: external/ide_themes.h (generated from sc_ide_conf.yaml) ---
+# The built-in table lives in ../sc (untouchable); IDE themes are looked up
+# after it, through the same 21-role apply, and listed after the built-ins
+# so the Inspector enum and `themes` include them.
+t = t.replace('#include "sc_filedialog.h"',
+              '#include "sc_filedialog.h"\n#include "sc_fonts.h"\n#include "ide_themes.h"', 1)
+assert '#include "ide_themes.h"' in t, "ide_themes.h include not added"
+
+_ide_theme_block = '''/* IDE themes (external/ide_themes.h, generated from sc_ide_conf.yaml):
+ * same 21-role palette as the built-in presets, looked up after them. */
+static const sc_code::Theme *scmax_ide_theme_find(const char *name) {
+\tif (!name || !*name) return NULL;
+\tfor (int i = 0; i < sc_code::ide_theme_count(); ++i) {
+\t\tconst char *n = sc_code::ide_theme_at(i)->name;
+\t\tsize_t ln = std::strlen(n), lq = std::strlen(name);
+\t\tif (ln != lq) continue;
+\t\tbool ok = true;
+\t\tfor (size_t j = 0; j < ln; ++j) {
+\t\t\tchar a = n[j], b = name[j];
+\t\t\tif (a >= 'A' && a <= 'Z') a += 32;
+\t\t\tif (b >= 'A' && b <= 'Z') b += 32;
+\t\t\tif (a == '-' || a == '_') a = ' ';
+\t\t\tif (b == '-' || b == '_') b = ' ';
+\t\t\tif (a != b) { ok = false; break; }
+\t\t}
+\t\tif (ok) return sc_code::ide_theme_at(i);
+\t}
+\treturn NULL;
+}
+'''
+t = t.replace("/* The names, for the two messages that report a problem / the list. */",
+              _ide_theme_block + "/* The names, for the two messages that report a problem / the list. */", 1)
+assert 'scmax_ide_theme_find' in t, "IDE theme lookup not added"
+
+t = t.replace("""static void scmax_theme_names(std::string *out) {
+\tfor (int i = 0; i < sc_code::theme_count(); ++i) {
+\t\tif (i)
+\t\t\tout->append(" ");
+\t\tout->append(sc_code::theme_at(i)->name);
+\t}
+}""", """static void scmax_theme_names(std::string *out) {
+\tfor (int i = 0; i < sc_code::theme_count(); ++i) {
+\t\tif (i)
+\t\t\tout->append(" ");
+\t\tout->append(sc_code::theme_at(i)->name);
+\t}
+\tfor (int i = 0; i < sc_code::ide_theme_count(); ++i) {
+\t\tif (!out->empty()) out->append(" ");
+\t\tout->append(sc_code::ide_theme_at(i)->name);
+\t}
+}""", 1)
+assert 'ide_theme_count' in t, "IDE themes not listed"
+
+t = t.replace("\tconst sc_code::Theme *t = sc_code::theme_find(name);\n\tif (!t) {",
+              "\tconst sc_code::Theme *t = sc_code::theme_find(name);\n\tif (!t) t = scmax_ide_theme_find(name); /* IDE themes, after built-ins */\n\tif (!t) {", 1)
+assert 'scmax_ide_theme_find(name)' in t, "IDE theme fallback not wired"
 
 # Safety: no outlet references should remain.
 assert "out_eval" not in t, "out_eval left in generated file"
