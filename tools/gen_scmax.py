@@ -536,6 +536,42 @@ t = t.replace("""\t\tif (now != x->boot_seen) {
 \t\t\tif (x->created) jbox_redraw((t_jbox *)x); /* engine dot: red -> green */""", 1)
 assert 'Engine state dot' in t
 
+# Cursor by zone: pointing hand on the engine dot, arrow on the rest of
+# the title bar, I-beam only over the text area. mouseenter alone only
+# fires on entry, so mousemove carries the same logic for zone changes.
+t = t.replace("""static void scmax_mouseenter(t_scmax *x, t_object *patcherview, t_pt pt, long modifiers) {
+\t/* The cursor is set from a mouse event (that is when there is a view), same
+\t * as the SDK `uitester`. */
+\tjmouse_setcursor(patcherview, (t_object *)x, JMOUSE_CURSOR_IBEAM);
+}""", """static void scmax_set_cursor(t_scmax *x, t_object *patcherview, t_pt pt) {
+\tif (x->title_h > 0. && pt.y < x->title_h) {
+\t\tconst double dot = 10.;
+\t\tconst double dx = PAD_X + 2.;
+\t\tconst double dy = (x->title_h - dot) * 0.5;
+\t\tif (pt.x >= dx && pt.x <= dx + dot && pt.y >= dy && pt.y <= dy + dot)
+\t\t\tjmouse_setcursor(patcherview, (t_object *)x, JMOUSE_CURSOR_POINTINGHAND);
+\t\telse
+\t\t\tjmouse_setcursor(patcherview, (t_object *)x, JMOUSE_CURSOR_ARROW);
+\t\treturn;
+\t}
+\tjmouse_setcursor(patcherview, (t_object *)x, JMOUSE_CURSOR_IBEAM);
+}
+
+static void scmax_mouseenter(t_scmax *x, t_object *patcherview, t_pt pt, long modifiers) {
+\t(void)modifiers;
+\tscmax_set_cursor(x, patcherview, pt);
+}
+
+static void scmax_mousemove(t_scmax *x, t_object *patcherview, t_pt pt, long modifiers) {
+\t(void)modifiers;
+\tscmax_set_cursor(x, patcherview, pt);
+}""", 1)
+t = t.replace('static void scmax_mouseenter(t_scmax *x, t_object *patcherview, t_pt pt, long modifiers);',
+              'static void scmax_mouseenter(t_scmax *x, t_object *patcherview, t_pt pt, long modifiers);\nstatic void scmax_mousemove(t_scmax *x, t_object *patcherview, t_pt pt, long modifiers);', 1)
+t = t.replace('\tclass_addmethod(c, (method)scmax_mouseenter, "mouseenter", A_CANT, 0);',
+              '\tclass_addmethod(c, (method)scmax_mouseenter, "mouseenter", A_CANT, 0);\n\tclass_addmethod(c, (method)scmax_mousemove, "mousemove", A_CANT, 0);', 1)
+assert 'scmax_mousemove' in t and 'JMOUSE_CURSOR_POINTINGHAND' in t
+
 # Safety: no outlet references should remain.
 assert "out_eval" not in t, "out_eval left in generated file"
 assert "outlet_anything(x->out_eval" not in t, "eval outlet left in generated file"

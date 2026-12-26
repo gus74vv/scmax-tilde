@@ -2388,6 +2388,7 @@ static long scmax_key(t_scmax *x, t_object *patcherview, long keycode, long modi
 static void scmax_focusgained(t_scmax *x, t_object *patcherview);
 static void scmax_focuslost(t_scmax *x, t_object *patcherview);
 static void scmax_mouseenter(t_scmax *x, t_object *patcherview, t_pt pt, long modifiers);
+static void scmax_mousemove(t_scmax *x, t_object *patcherview, t_pt pt, long modifiers);
 static long scmax_mousedown(t_scmax *x, t_object *patcherview, t_pt pt, long modifiers);
 static void scmax_mousedrag(t_scmax *x, t_object *patcherview, t_pt pt, long modifiers);
 static void scmax_mouseup(t_scmax *x, t_object *patcherview, t_pt pt, long modifiers);
@@ -2448,6 +2449,7 @@ C74_EXPORT void ext_main(void *r) {
 	class_addmethod(c, (method)scmax_focusgained, "focusgained", A_CANT, 0);
 	class_addmethod(c, (method)scmax_focuslost, "focuslost", A_CANT, 0);
 	class_addmethod(c, (method)scmax_mouseenter, "mouseenter", A_CANT, 0);
+	class_addmethod(c, (method)scmax_mousemove, "mousemove", A_CANT, 0);
 	class_addmethod(c, (method)scmax_mousedown, "mousedown", A_CANT, 0);
 	class_addmethod(c, (method)scmax_mousedrag, "mousedrag", A_CANT, 0);
 	class_addmethod(c, (method)scmax_mouseup, "mouseup", A_CANT, 0);
@@ -4257,10 +4259,28 @@ static void scmax_popup_menu(t_scmax *x, t_object *patcherview, t_pt pt) {
 		scmax_menu_action(x, item);
 }
 
-static void scmax_mouseenter(t_scmax *x, t_object *patcherview, t_pt pt, long modifiers) {
-	/* The cursor is set from a mouse event (that is when there is a view), same
-	 * as the SDK `uitester`. */
+static void scmax_set_cursor(t_scmax *x, t_object *patcherview, t_pt pt) {
+	if (x->title_h > 0. && pt.y < x->title_h) {
+		const double dot = 10.;
+		const double dx = PAD_X + 2.;
+		const double dy = (x->title_h - dot) * 0.5;
+		if (pt.x >= dx && pt.x <= dx + dot && pt.y >= dy && pt.y <= dy + dot)
+			jmouse_setcursor(patcherview, (t_object *)x, JMOUSE_CURSOR_POINTINGHAND);
+		else
+			jmouse_setcursor(patcherview, (t_object *)x, JMOUSE_CURSOR_ARROW);
+		return;
+	}
 	jmouse_setcursor(patcherview, (t_object *)x, JMOUSE_CURSOR_IBEAM);
+}
+
+static void scmax_mouseenter(t_scmax *x, t_object *patcherview, t_pt pt, long modifiers) {
+	(void)modifiers;
+	scmax_set_cursor(x, patcherview, pt);
+}
+
+static void scmax_mousemove(t_scmax *x, t_object *patcherview, t_pt pt, long modifiers) {
+	(void)modifiers;
+	scmax_set_cursor(x, patcherview, pt);
 }
 
 static long scmax_mousedown(t_scmax *x, t_object *patcherview, t_pt pt, long modifiers) {
