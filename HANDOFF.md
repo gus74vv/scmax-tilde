@@ -27,14 +27,24 @@
 - **Args posicionales**: con `NEWDICTIONARY` Max pasa `argc==1` (solo el
   diccionario); los args viven en la clave `boxtext` del diccionario
   (`"scmax~ 2 2"`), igual que `@ins`. Parsear `argv` no alcanza.
-- **Cleanup post-merge** (sesión actual): `keyfilter` (muerto) eliminado;
-  entradas de eval unificadas en `scmax_eval_guard`/`scmax_dispatch_eval`
-  (editor + `eval`/`send`/`set`/`evalfile`, sin cambiar semántica: `set`
-  sin fade-in, `send` sin setup); mensaje `index` internalizado en
-  `scmax_index_refresh`. Todo en `tools/gen_scmax.py`, regenerado y
-  compilado (`cd external && make build/scmax~` ✅). **Sin instalar ni
-  probar en Max todavía** — próximo paso: build bundle + probar eval/audio
-  e índice automático.
+- **Cleanup post-merge** (26-dic-2026, commit `903e32f`): `keyfilter`
+  (muerto) eliminado; entradas de eval unificadas en
+  `scmax_eval_guard`/`scmax_dispatch_eval` (editor + `eval`/`send`/`set`/
+  `evalfile`, sin cambiar semántica: `set` sin fade-in, `send` sin setup);
+  mensaje `index` internalizado en `scmax_index_refresh`. Bundle instalado
+  y gates verdes; pendiente probar en Max el índice automático.
+- **Fix nchan/bus en reopen** (26-dic-2026): al guardar y reabrir, ambas
+  instancias reportaban `bus=0`. Causa: el patch no persistía los args
+  posicionales (no hay `text`/`boxtext` en el box guardado; solo
+  atributos, y `nchan`/`bus` no estaban registrados con save). Fix en
+  `tools/gen_scmax.py`: `nchan`/`bus` como `CLASS_ATTR_LONG` +
+  `CLASS_ATTR_SAVE` con setters de creación (`scmax_nchan_set`/
+  `scmax_bus_set`, rechazan cambios tardíos como `@ins`), y lectura del
+  diccionario guardado en `scmax_new` **antes** de crear los outlets.
+  Bonus: `@ins` también quedó `CLASS_ATTR_SAVE` (misma raíz). Bundle
+  reinstalado, gates verdes. **Pendiente: verificar en Max** — crear
+  `[scmax~]` y `[scmax~ 2 2]`, guardar, reabrir y confirmar
+  `nchan=2 bus=2` en la segunda.
 
 ## Próximos pasos (en orden)
 

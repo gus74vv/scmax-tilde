@@ -1472,6 +1472,49 @@ static void scmax_dsp64(t_scmax *x, t_object *dsp64, short *count, double sample
    object is created: the inlets of an MSP object cannot be added later, so a late
    `@ins` is ignored with a visible error (instead of leaving `x->ins` and the real
    inlets inconsistent). */
+static t_max_err scmax_nchan_set(t_scmax *x, t_object *attr, long argc, t_atom *argv)
+{
+	(void)attr;
+	long n = 0;
+	if (argc > 0 && argv) {
+		const int tt = atom_gettype(argv);
+		if (tt == A_LONG) n = atom_getlong(argv);
+		else if (tt == A_FLOAT) n = (long)atom_getfloat(argv);
+	}
+	if (n < 1) n = 1;
+	if (n > 16) n = 16;
+	if (x->created && n != x->nchan) {
+		object_error((t_object *)x,
+		             "@nchan %ld ignored: audio channels are defined when the "
+		             "object is created (this one has %ld; reload it with the new value)",
+		             n, x->nchan);
+		return MAX_ERR_NONE;
+	}
+	x->nchan = n;
+	return MAX_ERR_NONE;
+}
+
+static t_max_err scmax_bus_set(t_scmax *x, t_object *attr, long argc, t_atom *argv)
+{
+	(void)attr;
+	long n = 0;
+	if (argc > 0 && argv) {
+		const int tt = atom_gettype(argv);
+		if (tt == A_LONG) n = atom_getlong(argv);
+		else if (tt == A_FLOAT) n = (long)atom_getfloat(argv);
+	}
+	if (n < 0) n = 0;
+	if (x->created && n != x->busoff) {
+		object_error((t_object *)x,
+		             "@bus %ld ignored: the base bus is defined when the "
+		             "object is created (this one has %ld; reload it with the new value)",
+		             n, x->busoff);
+		return MAX_ERR_NONE;
+	}
+	x->busoff = n;
+	return MAX_ERR_NONE;
+}
+
 static t_max_err scmax_ins_set(t_scmax *x, t_object *attr, long argc, t_atom *argv)
 {
 	(void)attr;
@@ -2365,6 +2408,13 @@ C74_EXPORT void ext_main(void *r) {
 	class_addmethod(c, (method)scmax_dsp64, "dsp64", A_CANT, 0);
 	class_addmethod(c, (method)scmax_assist, "assist", A_CANT, 0);
 	class_addattr(c, attr_offset_new("ins", USESYM(long), 0, (method)0L, (method)scmax_ins_set, calcoffset(t_scmax, ins)));
+	CLASS_ATTR_SAVE(c, "ins", 0); /* saveable: plain class_addattr alone is not persisted */
+	CLASS_ATTR_LONG(c, "nchan", 0, t_scmax, nchan);
+	CLASS_ATTR_ACCESSORS(c, "nchan", NULL, (method)scmax_nchan_set);
+	CLASS_ATTR_SAVE(c, "nchan", 0);
+	CLASS_ATTR_LONG(c, "bus", 0, t_scmax, busoff);
+	CLASS_ATTR_ACCESSORS(c, "bus", NULL, (method)scmax_bus_set);
+	CLASS_ATTR_SAVE(c, "bus", 0);
 	class_addattr(c, attr_offset_new("port", USESYM(long), 0, (method)0L, (method)scmax_port_set, calcoffset(t_scmax, port)));
 	class_addattr(c, attr_offset_new("allowscversion", USESYM(long), 0, (method)0L, (method)0L, calcoffset(t_scmax, allowscversion)));
 	class_addattr(c, attr_offset_new("console", USESYM(long), 0, (method)0L, (method)scmax_console_set, calcoffset(t_scmax, console_on)));
@@ -2623,6 +2673,14 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv) {
 			x->nchan = argLong(0, 2);
 			x->busoff = argLong(1, 0);
 		}
+	}
+	/* Restored patches: Max saves nchan/bus as attributes (CLASS_ATTR_SAVE),
+	 * not in boxtext — the saved dictionary wins over the parse above, and
+	 * must be read here, before the outlets are created below. */
+	{
+		long v = 0;
+		if (d && dictionary_getlong(d, gensym("nchan"), &v) == MAX_ERR_NONE) x->nchan = v;
+		if (d && dictionary_getlong(d, gensym("bus"), &v) == MAX_ERR_NONE) x->busoff = v;
 	}
 	x->nchan = std::max<long>(1, std::min<long>(x->nchan, 16));
 	x->busoff = std::max<long>(0, x->busoff);

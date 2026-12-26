@@ -261,6 +261,13 @@ t = t.replace("\tjbox_initclass(c, 0);",
               '\tclass_addmethod(c, (method)scmax_dsp64, "dsp64", A_CANT, 0);\n'
               '\tclass_addmethod(c, (method)scmax_assist, "assist", A_CANT, 0);\n'
               '\tclass_addattr(c, attr_offset_new("ins", USESYM(long), 0, (method)0L, (method)scmax_ins_set, calcoffset(t_scmax, ins)));\n'
+              '\tCLASS_ATTR_SAVE(c, "ins", 0); /* saveable: plain class_addattr alone is not persisted */\n'
+              '\tCLASS_ATTR_LONG(c, "nchan", 0, t_scmax, nchan);\n'
+              '\tCLASS_ATTR_ACCESSORS(c, "nchan", NULL, (method)scmax_nchan_set);\n'
+              '\tCLASS_ATTR_SAVE(c, "nchan", 0);\n'
+              '\tCLASS_ATTR_LONG(c, "bus", 0, t_scmax, busoff);\n'
+              '\tCLASS_ATTR_ACCESSORS(c, "bus", NULL, (method)scmax_bus_set);\n'
+              '\tCLASS_ATTR_SAVE(c, "bus", 0);\n'
               '\tclass_addattr(c, attr_offset_new("port", USESYM(long), 0, (method)0L, (method)scmax_port_set, calcoffset(t_scmax, port)));\n'
               '\tclass_addattr(c, attr_offset_new("allowscversion", USESYM(long), 0, (method)0L, (method)0L, calcoffset(t_scmax, allowscversion)));\n'
               '\tclass_addattr(c, attr_offset_new("console", USESYM(long), 0, (method)0L, (method)scmax_console_set, calcoffset(t_scmax, console_on)));\n'
@@ -279,6 +286,56 @@ t = t.replace("\tjbox_initclass(c, 0);",
               '\tclass_addmethod(c, (method)scmax_panic, "stop", 0);\n'
               '\tclass_addmethod(c, (method)scmax_hardstop, "hardstop", 0);\n'
               '\tclass_addmethod(c, (method)scmax_freeall, "freeall", 0);', 1)
+
+# nchan/bus setters: creation-time only (outlet count is fixed in scmax_new),
+# mirroring scmax_ins_set. They let the saved dictionary restore the values
+# and reject late @nchan/@bus changes instead of desyncing outlets.
+t = t.replace("static t_max_err scmax_ins_set", """static t_max_err scmax_nchan_set(t_scmax *x, t_object *attr, long argc, t_atom *argv)
+{
+	(void)attr;
+	long n = 0;
+	if (argc > 0 && argv) {
+		const int tt = atom_gettype(argv);
+		if (tt == A_LONG) n = atom_getlong(argv);
+		else if (tt == A_FLOAT) n = (long)atom_getfloat(argv);
+	}
+	if (n < 1) n = 1;
+	if (n > 16) n = 16;
+	if (x->created && n != x->nchan) {
+		object_error((t_object *)x,
+		             "@nchan %ld ignored: audio channels are defined when the "
+		             "object is created (this one has %ld; reload it with the new value)",
+		             n, x->nchan);
+		return MAX_ERR_NONE;
+	}
+	x->nchan = n;
+	return MAX_ERR_NONE;
+}
+
+static t_max_err scmax_bus_set(t_scmax *x, t_object *attr, long argc, t_atom *argv)
+{
+	(void)attr;
+	long n = 0;
+	if (argc > 0 && argv) {
+		const int tt = atom_gettype(argv);
+		if (tt == A_LONG) n = atom_getlong(argv);
+		else if (tt == A_FLOAT) n = (long)atom_getfloat(argv);
+	}
+	if (n < 0) n = 0;
+	if (x->created && n != x->busoff) {
+		object_error((t_object *)x,
+		             "@bus %ld ignored: the base bus is defined when the "
+		             "object is created (this one has %ld; reload it with the new value)",
+		             n, x->busoff);
+		return MAX_ERR_NONE;
+	}
+	x->busoff = n;
+	return MAX_ERR_NONE;
+}
+
+static t_max_err scmax_ins_set""", 1)
+assert 'static t_max_err scmax_nchan_set' in t and 'static t_max_err scmax_bus_set' in t
+assert 'CLASS_ATTR_SAVE(c, "nchan", 0)' in t and 'CLASS_ATTR_SAVE(c, "bus", 0)' in t
 
 # scmax_new: parse engine args, dsp_setupjbox, outlets + clocks.
 t = t.replace("""	jbox_new((t_jbox *)x, flags, argc, argv);
@@ -320,6 +377,14 @@ t = t.replace("""	jbox_new((t_jbox *)x, flags, argc, argv);
 			x->nchan = argLong(0, 2);
 			x->busoff = argLong(1, 0);
 		}
+	}
+	/* Restored patches: Max saves nchan/bus as attributes (CLASS_ATTR_SAVE),
+	 * not in boxtext — the saved dictionary wins over the parse above, and
+	 * must be read here, before the outlets are created below. */
+	{
+		long v = 0;
+		if (d && dictionary_getlong(d, gensym("nchan"), &v) == MAX_ERR_NONE) x->nchan = v;
+		if (d && dictionary_getlong(d, gensym("bus"), &v) == MAX_ERR_NONE) x->busoff = v;
 	}
 	x->nchan = std::max<long>(1, std::min<long>(x->nchan, 16));
 	x->busoff = std::max<long>(0, x->busoff);
