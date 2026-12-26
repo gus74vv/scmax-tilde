@@ -27,8 +27,14 @@
 - **Args posicionales**: con `NEWDICTIONARY` Max pasa `argc==1` (solo el
   diccionario); los args viven en la clave `boxtext` del diccionario
   (`"scmax~ 2 2"`), igual que `@ins`. Parsear `argv` no alcanza.
-- **Último commit**: `b837b4d` (boxtext args). Todo lo durable está
-  commiteado; `git status` limpio.
+- **Cleanup post-merge** (sesión actual): `keyfilter` (muerto) eliminado;
+  entradas de eval unificadas en `scmax_eval_guard`/`scmax_dispatch_eval`
+  (editor + `eval`/`send`/`set`/`evalfile`, sin cambiar semántica: `set`
+  sin fade-in, `send` sin setup); mensaje `index` internalizado en
+  `scmax_index_refresh`. Todo en `tools/gen_scmax.py`, regenerado y
+  compilado (`cd external && make build/scmax~` ✅). **Sin instalar ni
+  probar en Max todavía** — próximo paso: build bundle + probar eval/audio
+  e índice automático.
 
 ## Próximos pasos (en orden)
 

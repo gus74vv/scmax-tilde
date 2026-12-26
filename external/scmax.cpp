@@ -882,12 +882,34 @@ static void scmax_cancel_stop(t_scmax *x)
 /* `send <object> <args…>`: shortcut for `eval` with SC messages, no quotes.
    `send s.boot` == `eval "s.boot"`; `send Ndef rthm 1`… (atoms are joined with
    spaces). The result is printed as in any eval. */
+/* Shared guard for every eval entry point: engine open (attaching if the
+   World is already up) and sclang not stuck inside a previous eval. */
+static bool scmax_eval_guard(t_scmax *x, const char *what)
+{
+	return scmax_require_engine(x, what) && !scmax_engine_stuck(x, what);
+}
+
+/* Shared tail for every eval entry point. `fadeIn` cancels a pending stop and
+   fades the gain back in (an eval that restarts sound); `set` is a parameter
+   change and keeps the current gain. `withSetup` adds the per-instance
+   ~sc3out/~sc3n context; `send` keeps the plain eval. */
+static std::string scmax_ctx_setup(const t_scmax *x);
+static void scmax_dispatch_eval(t_scmax *x, const std::string &code, bool withSetup, bool fadeIn)
+{
+	if (fadeIn) {
+		scmax_cancel_stop(x);
+		x->gain_target.store(1.0f); /* entry ramp (avoids the click when restarting) */
+	}
+	if (withSetup)
+		Sc3Engine::instance().evalWithSetup(scmax_ctx_setup(x), code);
+	else
+		Sc3Engine::instance().eval(code);
+}
+
 static void scmax_send(t_scmax *x, t_symbol *s, long argc, t_atom *argv)
 {
 	(void)s; // selector = "send"
-	if (!scmax_require_engine(x, "send"))
-		return;
-	if (scmax_engine_stuck(x, "send"))
+	if (!scmax_eval_guard(x, "send"))
 		return;
 	if (argc < 1) {
 		scmax_emit(x, x->out_err, "error", "send: missing the SC message (e.g. send s.boot)");
@@ -897,8 +919,7 @@ static void scmax_send(t_scmax *x, t_symbol *s, long argc, t_atom *argv)
 	std::string code = scmax_atoms_to_text(argc, argv);
 	if (!code.empty() && code.back() != ';')
 		code += ";";
-	x->gain_target.store(1.0f); // entry ramp (avoids the click when restarting)
-	Sc3Engine::instance().eval(code);
+	scmax_dispatch_eval(x, code, false, true);
 }
 
 /* 3.5: instance context for the user's code, as a separate "setup"
@@ -934,9 +955,7 @@ static std::string scmax_ctx_setup(const t_scmax *x)
 static void scmax_eval(t_scmax *x, t_symbol *s, long argc, t_atom *argv)
 {
 	(void)s;
-	if (!scmax_require_engine(x, "eval"))
-		return;
-	if (scmax_engine_stuck(x, "eval"))
+	if (!scmax_eval_guard(x, "eval"))
 		return;
 	// [textedit] sends `text <buffer>`. If the Max container did not drop the
 	// selector (e.g. with outputmode 1 the buffer travels as ONE symbol and
@@ -952,10 +971,7 @@ static void scmax_eval(t_scmax *x, t_symbol *s, long argc, t_atom *argv)
 		scmax_emit(x, x->out_err, "error", "eval: missing the code");
 		return;
 	}
-	scmax_cancel_stop(x);
-	x->gain_target.store(1.0f); // entry ramp (avoids the click when restarting)
-	Sc3Engine::instance().evalWithSetup(scmax_ctx_setup(x),
-	                                   scmax_unescape_max(code));
+	scmax_dispatch_eval(x, scmax_unescape_max(code), true, true);
 }
 
 /* `set <target> <key> <value> [<key> <value> …]`: a Synth/Node parameter change
@@ -972,9 +988,7 @@ static void scmax_eval(t_scmax *x, t_symbol *s, long argc, t_atom *argv)
 static void scmax_set(t_scmax *x, t_symbol *s, long argc, t_atom *argv)
 {
 	(void)s; // selector = "set"
-	if (!scmax_require_engine(x, "set"))
-		return;
-	if (scmax_engine_stuck(x, "set"))
+	if (!scmax_eval_guard(x, "set"))
 		return;
 	// 1 target + N key/value pairs. Anything else is a typo, not a parameter
 	// change (and it keeps us away from the generic `set <value>` that Max
@@ -1011,14 +1025,12 @@ static void scmax_set(t_scmax *x, t_symbol *s, long argc, t_atom *argv)
 		code += value;
 	}
 	code += ");";
-	Sc3Engine::instance().evalWithSetup(scmax_ctx_setup(x), code);
+	scmax_dispatch_eval(x, code, true, false);
 }
 
 static void scmax_evalfile(t_scmax *x, t_symbol *s)
 {
-	if (!scmax_require_engine(x, "evalfile"))
-		return;
-	if (scmax_engine_stuck(x, "evalfile"))
+	if (!scmax_eval_guard(x, "evalfile"))
 		return;
 	if (!s || !s->s_name || !s->s_name[0]) {
 		scmax_emit(x, x->out_err, "error", "evalfile: missing the path");
@@ -1038,9 +1050,7 @@ static void scmax_evalfile(t_scmax *x, t_symbol *s)
 	while ((n = fread(buf, 1, sizeof(buf), f)) > 0)
 		code.append(buf, n);
 	fclose(f);
-	scmax_cancel_stop(x);
-	x->gain_target.store(1.0f);
-	Sc3Engine::instance().evalWithSetup(scmax_ctx_setup(x), code);
+	scmax_dispatch_eval(x, code, true, true);
 }
 
 /* Equivalent to Cmd+. in the SC IDE, which is `CmdPeriod.run`:
@@ -1634,19 +1644,17 @@ static void scmax_eval_with_mode(t_scmax *x, sc_code::EvalMode mode) {
 		code += '\n'; /* so that a trailing `//` does not eat the chunk closing */
 
 	/* S5e: visual confirmation of WHAT was sent (the `EvalSpan` range). It goes before
-	 * the outlet: if sclang posts an error, the flash is already on screen. */
+	 * dispatch: if sclang posts an error, the flash is already on screen. */
 	scmax_blink_poke(x, span.start, span.end);
 
 	/* No post to the console: evaluating is the most frequent action of the editor and
 	 * the notice ("eval region (259 bytes)") was pure noise — the result already shows
 	 * up in the sclang post. All that is left is the notice when there is NOTHING to
 	 * evaluate. */
-	/* SPIKE: eval directo al engine (antes: outlet `eval` a sc3~). */
-	if (!scmax_require_engine(x, "eval") || scmax_engine_stuck(x, "eval"))
+	/* Direct engine eval via scmax_dispatch_eval (was: outlet `eval` to sc3~). */
+	if (!scmax_eval_guard(x, "eval"))
 		return;
-	scmax_cancel_stop(x);
-	x->gain_target.store(1.0f);
-	Sc3Engine::instance().evalWithSetup(scmax_ctx_setup(x), code);
+	scmax_dispatch_eval(x, code, true, true);
 }
 
 /**********************************************************************/
@@ -1944,40 +1952,8 @@ static void scmax_snippets_msg(t_scmax *x, t_symbol *s, long argc, t_atom *argv)
 }
 
 /**********************************************************************/
-/* S6c: index of the class library ('index' message, the design notes) */
-/* sc_code never talks to the engine, so the answer travels through a file: this
- * message only EMITS the generator through the 'eval' outlet (it is one expression
- * => one 'eval') and sclang writes the dump. The bar picks the file up later
- * so nothing here waits for it.
- * Nothing is generated on its own: emitting code the user did not write is exactly
- * what was ruled out. 'index <path>' overrides @indexfile for one shot. */
 
-static void scmax_index_msg(t_scmax *x, t_symbol *s, long argc, t_atom *argv) {
-	(void)s;
-	std::string path;
-	if (argc > 0) {
-		/* A message box splits the text on spaces: join them back (same lesson as
-		 * @snippets, 0.9.0). */
-		for (long i = 0; i < argc; ++i) {
-			t_symbol *sym = atom_getsym(argv + i);
-			if (i)
-				path += ' ';
-			path += sym ? sym->s_name : "";
-		}
-	} else {
-		path = scmax_index_path(x);
-	}
-	if (path.empty()) {
-		object_error((t_object *)x, "index: cannot resolve the path (set @indexfile <path>)");
-		return;
-	}
-	object_post((t_object *)x, "index: writing %s (one file shared by every sc_code)", path.c_str());
-	const std::string code = sc_code::index_generator_code(path);
-	if (scmax_require_engine(x, "index"))
-		Sc3Engine::instance().eval(code);
-}
-
-/* S6c step 2b: the dump is read HERE, not by the message above (sclang writes it
+/* S6c step 2b: the dump is read HERE, not by any message: generation is internal (scmax_index_refresh)
  * asynchronously and nothing in `sc_code` waits for it). The stamp is `stat`ed on every
  * paint — two syscalls, cheaper than a timer and it can never leave the bar stale —
  * and the 1,16 MB file is parsed ONLY when mtime/size changed (once per regeneration,
@@ -1999,10 +1975,11 @@ static void scmax_index_refresh(t_scmax *x) {
 			Sc3Engine::instance().eval(sc_code::index_generator_code(path));
 		} else if (!x->index_warned) {
 			x->index_warned = 1;
-			object_post((t_object *)x, "call aid: no index yet — open the engine (or send `index`) to write %s", path.c_str());
+			object_post((t_object *)x, "call aid: no index yet — open the engine to write %s", path.c_str());
 		}
 		return;
 	}
+	x->index_auto_requested = 0; /* file present again: a future missing file regenerates */
 	if (path == x->index_loaded && mtime == x->index_mtime && size == x->index_size)
 		return;
 	FILE *f = fopen(path.c_str(), "rb");
@@ -2356,8 +2333,6 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv);
 static void scmax_free(t_scmax *x);
 static void scmax_paint(t_scmax *x, t_object *view);
 static long scmax_key(t_scmax *x, t_object *patcherview, long keycode, long modifiers, long textcharacter);
-static long scmax_keyfilter(t_scmax *x, t_object *patcherview, long *keycode, long *modifiers,
-							  long *textcharacter);
 static void scmax_focusgained(t_scmax *x, t_object *patcherview);
 static void scmax_focuslost(t_scmax *x, t_object *patcherview);
 static void scmax_mouseenter(t_scmax *x, t_object *patcherview, t_pt pt, long modifiers);
@@ -2411,7 +2386,6 @@ C74_EXPORT void ext_main(void *r) {
 
 	class_addmethod(c, (method)scmax_paint, "paint", A_CANT, 0);
 	class_addmethod(c, (method)scmax_key, "key", A_CANT, 0);
-	class_addmethod(c, (method)scmax_keyfilter, "keyfilter", A_CANT, 0); /* K0: Max does not call it */
 	class_addmethod(c, (method)scmax_focusgained, "focusgained", A_CANT, 0);
 	class_addmethod(c, (method)scmax_focuslost, "focuslost", A_CANT, 0);
 	class_addmethod(c, (method)scmax_mouseenter, "mouseenter", A_CANT, 0);
@@ -2467,8 +2441,6 @@ C74_EXPORT void ext_main(void *r) {
 	 * this attribute only OVERRIDES it, and it is saved with the patch. */
 	CLASS_ATTR_SYM(c, "indexfile", 0, t_scmax, indexfile);
 	CLASS_ATTR_SAVE(c, "indexfile", 0);
-	/* 'index' / 'index <path>': emits the generator through the eval outlet. */
-	class_addmethod(c, (method)scmax_index_msg, "index", A_GIMME, 0);
 
 	/* S6c step 2b: the bottom bar with the signature of the call under the caret
 	 * `@callaid 1` (default) RESERVES one line at the bottom, so the caret can
@@ -3982,12 +3954,6 @@ static long scmax_key(t_scmax *x, t_object *patcherview, long keycode, long modi
 	return 1;
 }
 
-/* Declared for future compatibility (if the box ever gets a textfield): at K0 it
- * was NOT called ONCE. Always let it through. */
-static long scmax_keyfilter(t_scmax *x, t_object *patcherview, long *keycode, long *modifiers,
-							  long *textcharacter) {
-	return 0;
-}
 
 /**********************************************************************/
 /* foco / mouse                                                        */

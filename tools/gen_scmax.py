@@ -83,7 +83,7 @@ t = t.replace("\t\tif (!x->index_warned) {\n"
               "\t\t\tSc3Engine::instance().eval(sc_code::index_generator_code(path));\n"
               "\t\t} else if (!x->index_warned) {\n"
               "\t\t\tx->index_warned = 1;\n"
-              "\t\t\tobject_post((t_object *)x, \"call aid: no index yet — open the engine (or send `index`) to write %s\", path.c_str());\n"
+              "\t\t\tobject_post((t_object *)x, \"call aid: no index yet — open the engine to write %s\", path.c_str());\n"
               "\t\t}")
 
 # Includes for the engine half.
@@ -157,12 +157,10 @@ for _ln in t.splitlines(keepends=True):
         assert _out[-1].strip().startswith("atom_setsym") and _out[-2].strip() == "t_atom a;"
         _out = _out[:-2]
         if _seen == 1:
-            _out.append("\t/* SPIKE: eval directo al engine (antes: outlet `eval` a sc3~). */\n")
-            _out.append('\tif (!scmax_require_engine(x, "eval") || scmax_engine_stuck(x, "eval"))\n')
+            _out.append("\t/* Direct engine eval via scmax_dispatch_eval (was: outlet `eval` to sc3~). */\n")
+            _out.append('\tif (!scmax_eval_guard(x, "eval"))\n')
             _out.append("\t\treturn;\n")
-            _out.append("\tscmax_cancel_stop(x);\n")
-            _out.append("\tx->gain_target.store(1.0f);\n")
-            _out.append("\tSc3Engine::instance().evalWithSetup(scmax_ctx_setup(x), code);\n")
+            _out.append("\tscmax_dispatch_eval(x, code, true, true);\n")
         else:
             _out.append('\tif (scmax_require_engine(x, "index"))\n')
             _out.append("\t\tSc3Engine::instance().eval(code);\n")
@@ -177,6 +175,85 @@ t = "".join(_out)
 marker = "static t_class *s_scmax_class = NULL;"
 assert marker in t
 t = t.replace(marker, marker + "\n\nstatic const double kFadeSeconds = 0.008;\nstatic const double kStopDelayMs = 40.0; /* > kFadeSeconds, with margin */\n\n/* --- engine half (sc3_tilde.cpp body, renamed) ------------------ */\n" + engine, 1)
+
+# --- Post-merge cleanup --------------------------------------------------
+# Shared eval entry-point helpers (editor + `eval`/`send`/`set`/`evalfile`
+# messages all repeated require/stuck/cancel/gain/eval). Inserted before
+# scmax_send; scmax_ctx_setup is forward-declared here.
+_helpers = '''/* Shared guard for every eval entry point: engine open (attaching if the
+   World is already up) and sclang not stuck inside a previous eval. */
+static bool scmax_eval_guard(t_scmax *x, const char *what)
+{
+\treturn scmax_require_engine(x, what) && !scmax_engine_stuck(x, what);
+}
+
+/* Shared tail for every eval entry point. `fadeIn` cancels a pending stop and
+   fades the gain back in (an eval that restarts sound); `set` is a parameter
+   change and keeps the current gain. `withSetup` adds the per-instance
+   ~sc3out/~sc3n context; `send` keeps the plain eval. */
+static std::string scmax_ctx_setup(const t_scmax *x);
+static void scmax_dispatch_eval(t_scmax *x, const std::string &code, bool withSetup, bool fadeIn)
+{
+\tif (fadeIn) {
+\t\tscmax_cancel_stop(x);
+\t\tx->gain_target.store(1.0f); /* entry ramp (avoids the click when restarting) */
+\t}
+\tif (withSetup)
+\t\tSc3Engine::instance().evalWithSetup(scmax_ctx_setup(x), code);
+\telse
+\t\tSc3Engine::instance().eval(code);
+}
+
+'''
+assert 'static void scmax_send(t_scmax *x, t_symbol *s, long argc, t_atom *argv)' in t
+t = t.replace('static void scmax_send(t_scmax *x, t_symbol *s, long argc, t_atom *argv)',
+              _helpers + 'static void scmax_send(t_scmax *x, t_symbol *s, long argc, t_atom *argv)', 1)
+
+def _guard(name):
+    global t
+    old = ('\tif (!scmax_require_engine(x, "%s"))\n\t\treturn;\n'
+           '\tif (scmax_engine_stuck(x, "%s"))\n\t\treturn;\n') % (name, name)
+    assert t.count(old) == 1, f"guard for {name} not found uniquely"
+    t = t.replace(old, '\tif (!scmax_eval_guard(x, "%s"))\n\t\treturn;\n' % name, 1)
+
+_guard("send")
+t = t.replace('\tx->gain_target.store(1.0f); // entry ramp (avoids the click when restarting)\n\tSc3Engine::instance().eval(code);',
+              '\tscmax_dispatch_eval(x, code, false, true);', 1)
+_guard("eval")
+t = t.replace('\tscmax_cancel_stop(x);\n\tx->gain_target.store(1.0f); // entry ramp (avoids the click when restarting)\n\tSc3Engine::instance().evalWithSetup(scmax_ctx_setup(x),\n\t                                   scmax_unescape_max(code));',
+              '\tscmax_dispatch_eval(x, scmax_unescape_max(code), true, true);', 1)
+_guard("set")
+t = t.replace('\tcode += ");";\n\tSc3Engine::instance().evalWithSetup(scmax_ctx_setup(x), code);',
+              '\tcode += ");";\n\tscmax_dispatch_eval(x, code, true, false);', 1)
+_guard("evalfile")
+t = t.replace('\tfclose(f);\n\tscmax_cancel_stop(x);\n\tx->gain_target.store(1.0f);\n\tSc3Engine::instance().evalWithSetup(scmax_ctx_setup(x), code);',
+              '\tfclose(f);\n\tscmax_dispatch_eval(x, code, true, true);', 1)
+assert t.count('scmax_eval_guard(x,') == 5, 'expected 5 guard sites (send/eval/set/evalfile/editor)'
+assert 'scmax_dispatch_eval(x, code, true, true)' in t
+
+# keyfilter: Max never calls it on a jbox (measured at K0) — dead stub.
+t = re.sub(r"/\* Declared for future compatibility.*?^\}\n", "", t, flags=re.S | re.M)
+t = re.sub(r"static long scmax_keyfilter\(t_scmax \*x, t_object \*patcherview, long \*keycode, long \*modifiers,\n\s*long \*textcharacter\);\n", "", t)
+t = t.replace('\tclass_addmethod(c, (method)scmax_keyfilter, "keyfilter", A_CANT, 0); /* K0: Max does not call it */\n', "")
+assert 'scmax_keyfilter' not in t, 'keyfilter left behind'
+
+# `index` message internalized: generation lives in scmax_index_refresh
+# (auto, once per missing file, when the engine is ready). No message.
+t = re.sub(r"/\* S6c: index of the class library.*?^\}\n", "", t, flags=re.S | re.M)
+t = t.replace("\t/* 'index' / 'index <path>': emits the generator through the eval outlet. */\n"
+              "\tclass_addmethod(c, (method)scmax_index_msg, \"index\", A_GIMME, 0);\n", "")
+assert 'scmax_index_msg' not in t, 'index message left behind'
+t = t.replace('/* S6c step 2b: the dump is read HERE, not by the message above (sclang writes it',
+              '/* S6c step 2b: the dump is read HERE, not by any message: generation is internal (scmax_index_refresh)', 1)
+# Re-arm auto-generation when the file is present again, so deleting it
+# regenerates on the next paint instead of waiting for a new instance.
+t = t.replace('\tif (path == x->index_loaded && mtime == x->index_mtime && size == x->index_size)\n\t\treturn;',
+              '\tx->index_auto_requested = 0; /* file present again: a future missing file regenerates */\n'
+              '\tif (path == x->index_loaded && mtime == x->index_mtime && size == x->index_size)\n\t\treturn;', 1)
+
+# Stale comment: the blink goes before dispatch, not before an outlet.
+t = t.replace(' * the outlet: if sclang posts an error, the flash is already on screen. */',
+              ' * dispatch: if sclang posts an error, the flash is already on screen. */', 1)
 
 # ext_main: dsp + engine registration.
 t = t.replace("\tjbox_initclass(c, 0);",

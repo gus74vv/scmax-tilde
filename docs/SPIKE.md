@@ -55,6 +55,6 @@ generación, hacerlo explícito en el script, no con un parche manual en
 - **Sin tests migrados**: los 1373 checks headless del editor siguen en
   `../sc/external/sc_code`. El core `sc_*` se copió verbatim.
 - **Sin help file**: falta `scmax~.maxhelp`.
-- **`index` sigue siendo mensaje**: se conservó como disparador manual
-  (el diseño original prohíbe generar el índice solo). Decidir después si
-  queda visible o se internaliza por completo.
+- **`index` internalizado** (cleanup post-merge): ya no hay mensaje `index`;
+  la generación vive en `scmax_index_refresh` (automática cuando falta el
+  archivo y el engine está ready; se re-arma si el archivo desaparece).
