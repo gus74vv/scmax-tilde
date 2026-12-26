@@ -584,7 +584,7 @@ assert "if (x->created) jbox_redraw" in t, "redraw guard not applied"
 # @autostart (default 0): open the engine automatically after creation.
 # Deferred by a clock so it runs after jbox_ready / attr_dictionary_process.
 t = t.replace('long titlebar;              /* 1 = top strip with "sclang" (default 1) */',
-              'long titlebar;              /* 1 = top strip with "sclang" (default 1) */\n\tlong autostart;             /* 1 = open the engine automatically after creation (default 0) */\n\tlong textrev;               /* bumped on every text edit (marks the patcher dirty) */', 1)
+              'long titlebar;              /* 1 = top strip with "sclang" (default 1) */\n\tlong autostart;             /* 1 = open the engine automatically after creation (default 0) */', 1)
 t = t.replace('\tt_clock *autowrite_clock;   /* debounce del autowrite */',
               '\tt_clock *autowrite_clock;   /* debounce del autowrite */\n\tt_clock *autostart_clock;   /* deferred @autostart open */\n\tt_clock *strip_clock;       /* 1 Hz title bar server strip refresh */', 1)
 t = t.replace('static void scmax_bang(t_scmax *x)', """static void scmax_autostart_tick(t_scmax *x)
@@ -603,20 +603,20 @@ static void scmax_strip_tick(t_scmax *x)
 static void scmax_bang(t_scmax *x)""", 1)
 t = t.replace('\tx->pump_clock = clock_new(x, (method)scmax_pump_tick);',
               '\tx->pump_clock = clock_new(x, (method)scmax_pump_tick);\n\tx->autostart_clock = clock_new(x, (method)scmax_autostart_tick);\n\tx->strip_clock = clock_new(x, (method)scmax_strip_tick);', 1)
-t = t.replace('\tx->titlebar = 1;', '\tx->titlebar = 1;\n\tx->autostart = 0;\n\tx->textrev = 0;', 1)
+t = t.replace('\tx->titlebar = 1;', '\tx->titlebar = 1;\n\tx->autostart = 0;', 1)
 t = t.replace('\tjbox_ready((t_jbox *)x);\n\tx->created = 1;',
               '\tjbox_ready((t_jbox *)x);\n\tx->created = 1;\n\tif (x->autostart) clock_delay(x->autostart_clock, 200);\n\tclock_delay(x->strip_clock, 1000.);', 1)
 t = t.replace('if (x->pump_clock) { object_free(x->pump_clock); x->pump_clock = NULL; }',
               'if (x->pump_clock) { object_free(x->pump_clock); x->pump_clock = NULL; }\n\tif (x->autostart_clock) { object_free(x->autostart_clock); x->autostart_clock = NULL; }\n\tif (x->strip_clock) { object_free(x->strip_clock); x->strip_clock = NULL; }', 1)
 t = t.replace('\tCLASS_ATTR_LONG(c, "titlebar", 0, t_scmax, titlebar);',
-              '\tCLASS_ATTR_LONG(c, "titlebar", 0, t_scmax, titlebar);\n\tCLASS_ATTR_LONG(c, "autostart", 0, t_scmax, autostart);\n\tCLASS_ATTR_DEFAULT_SAVE(c, "autostart", 0, "0");\n\tCLASS_ATTR_LONG(c, "textrev", 0, t_scmax, textrev);\n\tCLASS_ATTR_SAVE(c, "textrev", 0);', 1)
+              '\tCLASS_ATTR_LONG(c, "titlebar", 0, t_scmax, titlebar);\n\tCLASS_ATTR_LONG(c, "autostart", 0, t_scmax, autostart);\n\tCLASS_ATTR_DEFAULT_SAVE(c, "autostart", 0, "0");', 1)
 assert 'scmax_autostart_tick' in t and 'CLASS_ATTR_DEFAULT_SAVE(c, "autostart"' in t
 
 # Dirty marking: text edits live in the jsave dictionary, not in an attribute,
-# so Max never marks the patcher modified on its own. Bump a saveable counter
-# and touch it, which is what makes closing the patch ask to save.
+# so Max never marks the patcher modified on its own (object_attr_touch does
+# not set the patcher's dirty bit either). Set it directly.
 t = t.replace('static void scmax_after_key(t_scmax *x, int line_before);',
-              'static void scmax_after_key(t_scmax *x, int line_before);\n\nstatic void scmax_text_changed(t_scmax *x)\n{\n\tx->textrev++;\n\tobject_attr_touch((t_object *)x, gensym("textrev"));\n}\nstatic void scmax_text_changed_if(t_scmax *x, int len_before)\n{\n\tif (x->buf->length() != len_before)\n\t\tscmax_text_changed(x);\n}', 1)
+              'static void scmax_after_key(t_scmax *x, int line_before);\n\nstatic void scmax_text_changed(t_scmax *x)\n{\n\tif (x->created && ((t_jbox *)x)->b_patcher)\n\t\tjpatcher_set_dirty(((t_jbox *)x)->b_patcher, 1);\n}\nstatic void scmax_text_changed_if(t_scmax *x, int len_before)\n{\n\tif (x->buf->length() != len_before)\n\t\tscmax_text_changed(x);\n}', 1)
 # Forward declarations (the file-read site precedes the definitions)
 t = t.replace('static bool scmax_load_from_path(t_scmax *x, const char *path) {',
               'static void scmax_text_changed(t_scmax *x);\nstatic void scmax_text_changed_if(t_scmax *x, int len_before);\nstatic bool scmax_load_from_path(t_scmax *x, const char *path) {', 1)

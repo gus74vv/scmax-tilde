@@ -228,7 +228,6 @@ typedef struct _sc_code {
 	/* --- S5c: title bar and bracket matching ------------------------------ */
 	long titlebar;              /* 1 = top strip with "sclang" (default 1) */
 	long autostart;             /* 1 = open the engine automatically after creation (default 0) */
-	long textrev;               /* bumped on every text edit (marks the patcher dirty) */
 	double title_h;             /* strip height in px (0 = no bar) */
 	long matchbrackets;         /* 1 = highlight the pair of the caret bracket */
 	t_jrgba matchcolor;         /* background of the bracket pair */
@@ -1828,8 +1827,8 @@ static void scmax_after_key(t_scmax *x, int line_before);
 
 static void scmax_text_changed(t_scmax *x)
 {
-	x->textrev++;
-	object_attr_touch((t_object *)x, gensym("textrev"));
+	if (x->created && ((t_jbox *)x)->b_patcher)
+		jpatcher_set_dirty(((t_jbox *)x)->b_patcher, 1);
 }
 static void scmax_text_changed_if(t_scmax *x, int len_before)
 {
@@ -2703,8 +2702,6 @@ C74_EXPORT void ext_main(void *r) {
 	CLASS_ATTR_LONG(c, "titlebar", 0, t_scmax, titlebar);
 	CLASS_ATTR_LONG(c, "autostart", 0, t_scmax, autostart);
 	CLASS_ATTR_DEFAULT_SAVE(c, "autostart", 0, "0");
-	CLASS_ATTR_LONG(c, "textrev", 0, t_scmax, textrev);
-	CLASS_ATTR_SAVE(c, "textrev", 0);
 	CLASS_ATTR_DEFAULT_SAVE_PAINT(c, "titlebar", 0, "1");
 
 	CLASS_ATTR_RGBA(c, "matchcolor", 0, t_scmax, matchcolor);
@@ -2901,7 +2898,6 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv) {
 	x->autowrite_clock = clock_new(x, (method)scmax_autowrite_tick);
 	x->titlebar = 1;
 	x->autostart = 0;
-	x->textrev = 0;
 	x->title_h = 0.;
 	x->matchbrackets = 1;
 	/* S5e: width wrap on (it is the useful default) and evaluation blink on, with the
