@@ -221,9 +221,11 @@ typedef struct _sc_code {
 	t_symbol *filename;         /* @file: document path (NULL = no file) */
 	double gutter_w;            /* gutter width in px, recomputed by paint */
 	t_clock *autowrite_clock;   /* debounce del autowrite */
+	t_clock *autostart_clock;   /* deferred @autostart open */
 
 	/* --- S5c: title bar and bracket matching ------------------------------ */
 	long titlebar;              /* 1 = top strip with "sclang" (default 1) */
+	long autostart;             /* 1 = open the engine automatically after creation (default 0) */
 	double title_h;             /* strip height in px (0 = no bar) */
 	long matchbrackets;         /* 1 = highlight the pair of the caret bracket */
 	t_jrgba matchcolor;         /* background of the bracket pair */
@@ -814,6 +816,12 @@ static void scmax_close(t_scmax *x)
 	scmax_note(x, "close: engine closed");
 }
 
+static void scmax_autostart_tick(t_scmax *x)
+{
+	if (x->autostart && !x->opened)
+		scmax_open(x);
+}
+
 static void scmax_bang(t_scmax *x)
 {
 	/* Max idiom: a loadbang/button on the inlet should wake the engine up.
@@ -1195,6 +1203,7 @@ static void scmax_flush(t_scmax *x)
 		const int now = st.ready ? 2 : (st.failed ? 3 : (st.booting ? 1 : 0));
 		if (now != x->boot_seen) {
 			x->boot_seen = now;
+			if (x->created) jbox_redraw((t_jbox *)x); /* engine dot: red -> green */
 			if (now == 2) {
 				scmax_post(x, "open: boot ready in %ld ms", st.bootMs);
 				scmax_report_status(x);
@@ -2577,6 +2586,8 @@ C74_EXPORT void ext_main(void *r) {
 
 	/* --- S5c: title bar and bracket matching ------------------------------- */
 	CLASS_ATTR_LONG(c, "titlebar", 0, t_scmax, titlebar);
+	CLASS_ATTR_LONG(c, "autostart", 0, t_scmax, autostart);
+	CLASS_ATTR_DEFAULT_SAVE(c, "autostart", 0, "0");
 	CLASS_ATTR_DEFAULT_SAVE_PAINT(c, "titlebar", 0, "1");
 
 	CLASS_ATTR_RGBA(c, "matchcolor", 0, t_scmax, matchcolor);
@@ -2733,6 +2744,7 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv) {
 	clock_delay(x->clock, 200);
 	x->stop_clock = clock_new(x, (method)scmax_finish_stop);
 	x->pump_clock = clock_new(x, (method)scmax_pump_tick);
+	x->autostart_clock = clock_new(x, (method)scmax_autostart_tick);
 	x->pump_running = 0;
 	/* SPIKE: min size 320x120 decided, not yet enforced (no jbox min-size API). */
 
@@ -2769,6 +2781,7 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv) {
 	x->gutter_w = 0.;
 	x->autowrite_clock = clock_new(x, (method)scmax_autowrite_tick);
 	x->titlebar = 1;
+	x->autostart = 0;
 	x->title_h = 0.;
 	x->matchbrackets = 1;
 	/* S5e: width wrap on (it is the useful default) and evaluation blink on, with the
@@ -2816,6 +2829,7 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv) {
 	scmax_jload(x, d);
 	jbox_ready((t_jbox *)x);
 	x->created = 1;
+	if (x->autostart) clock_delay(x->autostart_clock, 200);
 	return x;
 }
 
@@ -2823,6 +2837,7 @@ static void scmax_free(t_scmax *x) {
 	/* Engine teardown first (same order as sc3_free). */
 	scmax_pump_stop(x);
 	if (x->pump_clock) { object_free(x->pump_clock); x->pump_clock = NULL; }
+	if (x->autostart_clock) { object_free(x->autostart_clock); x->autostart_clock = NULL; }
 	if (x->clock) { clock_unset(x->clock); object_free(x->clock); x->clock = NULL; }
 	if (x->stop_clock) { clock_unset(x->stop_clock); object_free(x->stop_clock); x->stop_clock = NULL; }
 	if (x->input_claimed) { Sc3Engine::instance().releaseInput(x); x->input_claimed = 0; }
@@ -3436,6 +3451,17 @@ static void scmax_paint(t_scmax *x, t_object *view) {
 		jgraphics_set_source_rgba(g, x->textcolor.red, x->textcolor.green, x->textcolor.blue, 0.55);
 		jgraphics_move_to(g, tx, x->ascent + 1.);
 		jgraphics_show_text(g, SC_TITLE_TEXT);
+		/* Engine state dot: red until ready, green when ready. Clickable
+		 * (see scmax_mousedown): same geometry there. */
+		{
+			const double dot = 10.;
+			const double dx = PAD_X + 2.;
+			const double dy = (x->title_h - dot) * 0.5;
+			const bool ready = Sc3Engine::instance().isReady();
+			jgraphics_rectangle(g, dx, dy, dot, dot);
+			jgraphics_set_source_rgba(g, ready ? 0.35 : 0.9, ready ? 0.8 : 0.25, ready ? 0.35 : 0.2, 1.);
+			jgraphics_fill(g);
+		}
 		jgraphics_set_source_rgba(g, x->textcolor.red, x->textcolor.green, x->textcolor.blue, 0.12);
 		jgraphics_rectangle(g, 0., x->title_h - 1., rect.width, 1.);
 		jgraphics_fill(g);
@@ -4260,10 +4286,23 @@ static long scmax_mousedown(t_scmax *x, t_object *patcherview, t_pt pt, long mod
 		return 0;
 	}
 
-	/* Click on the title bar: it does not move the caret (it is a strip, not
-	 * text). */
-	if (pt.y < x->title_h)
+	/* Engine state dot in the title bar's left margin (painted in
+	 * scmax_paint): click toggles open/close. The rest of the title bar
+	 * does not move the caret (it is a strip, not text). */
+	if (x->title_h > 0. && pt.y < x->title_h) {
+		const double dot = 10.;
+		const double dx = PAD_X + 2.;
+		const double dy = (x->title_h - dot) * 0.5;
+		if (pt.x >= dx && pt.x <= dx + dot && pt.y >= dy && pt.y <= dy + dot) {
+			if (x->opened && Sc3Engine::instance().isReady())
+				scmax_close(x);
+			else
+				scmax_open(x);
+			if (x->created) jbox_redraw((t_jbox *)x);
+			return 1;
+		}
 		return 0;
+	}
 
 	/* Click on the bar: grabs the thumb (or jumps to the position) and does NOT
 	 * touch the caret or the selection — like in any editor. */

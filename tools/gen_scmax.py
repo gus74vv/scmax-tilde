@@ -468,6 +468,74 @@ t = t.replace("""static void scmax_free(t_scmax *x) {
 t = t.replace("jbox_redraw((t_jbox *)x)", "if (x->created) jbox_redraw((t_jbox *)x)")
 assert "if (x->created) jbox_redraw" in t, "redraw guard not applied"
 
+# @autostart (default 0): open the engine automatically after creation.
+# Deferred by a clock so it runs after jbox_ready / attr_dictionary_process.
+t = t.replace('long titlebar;              /* 1 = top strip with "sclang" (default 1) */',
+              'long titlebar;              /* 1 = top strip with "sclang" (default 1) */\n\tlong autostart;             /* 1 = open the engine automatically after creation (default 0) */', 1)
+t = t.replace('\tt_clock *autowrite_clock;   /* debounce del autowrite */',
+              '\tt_clock *autowrite_clock;   /* debounce del autowrite */\n\tt_clock *autostart_clock;   /* deferred @autostart open */', 1)
+t = t.replace('static void scmax_bang(t_scmax *x)', """static void scmax_autostart_tick(t_scmax *x)
+{
+\tif (x->autostart && !x->opened)
+\t\tscmax_open(x);
+}
+
+static void scmax_bang(t_scmax *x)""", 1)
+t = t.replace('\tx->pump_clock = clock_new(x, (method)scmax_pump_tick);',
+              '\tx->pump_clock = clock_new(x, (method)scmax_pump_tick);\n\tx->autostart_clock = clock_new(x, (method)scmax_autostart_tick);', 1)
+t = t.replace('\tx->titlebar = 1;', '\tx->titlebar = 1;\n\tx->autostart = 0;', 1)
+t = t.replace('\tjbox_ready((t_jbox *)x);\n\tx->created = 1;',
+              '\tjbox_ready((t_jbox *)x);\n\tx->created = 1;\n\tif (x->autostart) clock_delay(x->autostart_clock, 200);', 1)
+t = t.replace('if (x->pump_clock) { object_free(x->pump_clock); x->pump_clock = NULL; }',
+              'if (x->pump_clock) { object_free(x->pump_clock); x->pump_clock = NULL; }\n\tif (x->autostart_clock) { object_free(x->autostart_clock); x->autostart_clock = NULL; }', 1)
+t = t.replace('\tCLASS_ATTR_LONG(c, "titlebar", 0, t_scmax, titlebar);',
+              '\tCLASS_ATTR_LONG(c, "titlebar", 0, t_scmax, titlebar);\n\tCLASS_ATTR_LONG(c, "autostart", 0, t_scmax, autostart);\n\tCLASS_ATTR_DEFAULT_SAVE(c, "autostart", 0, "0");', 1)
+assert 'scmax_autostart_tick' in t and 'CLASS_ATTR_DEFAULT_SAVE(c, "autostart"' in t
+
+# Engine state dot in the title bar's left margin: red until the engine is
+# ready, green when ready; clickable (toggles open/close). Geometry is
+# shared between scmax_paint and scmax_mousedown.
+t = t.replace("""\t\tjgraphics_move_to(g, tx, x->ascent + 1.);
+\t\tjgraphics_show_text(g, SC_TITLE_TEXT);""", """\t\tjgraphics_move_to(g, tx, x->ascent + 1.);
+\t\tjgraphics_show_text(g, SC_TITLE_TEXT);
+\t\t/* Engine state dot: red until ready, green when ready. Clickable
+\t\t * (see scmax_mousedown): same geometry there. */
+\t\t{
+\t\t\tconst double dot = 10.;
+\t\t\tconst double dx = PAD_X + 2.;
+\t\t\tconst double dy = (x->title_h - dot) * 0.5;
+\t\t\tconst bool ready = Sc3Engine::instance().isReady();
+\t\t\tjgraphics_rectangle(g, dx, dy, dot, dot);
+\t\t\tjgraphics_set_source_rgba(g, ready ? 0.35 : 0.9, ready ? 0.8 : 0.25, ready ? 0.35 : 0.2, 1.);
+\t\t\tjgraphics_fill(g);
+\t\t}""", 1)
+t = t.replace("""\t/* Click on the title bar: it does not move the caret (it is a strip, not
+\t * text). */
+\tif (pt.y < x->title_h)
+\t\treturn 0;""", """\t/* Engine state dot in the title bar's left margin (painted in
+\t * scmax_paint): click toggles open/close. The rest of the title bar
+\t * does not move the caret (it is a strip, not text). */
+\tif (x->title_h > 0. && pt.y < x->title_h) {
+\t\tconst double dot = 10.;
+\t\tconst double dx = PAD_X + 2.;
+\t\tconst double dy = (x->title_h - dot) * 0.5;
+\t\tif (pt.x >= dx && pt.x <= dx + dot && pt.y >= dy && pt.y <= dy + dot) {
+\t\t\tif (x->opened && Sc3Engine::instance().isReady())
+\t\t\t\tscmax_close(x);
+\t\t\telse
+\t\t\t\tscmax_open(x);
+\t\t\tif (x->created) jbox_redraw((t_jbox *)x);
+\t\t\treturn 1;
+\t\t}
+\t\treturn 0;
+\t}""", 1)
+# Repaint on boot state transitions so the dot flips red -> green at ready.
+t = t.replace("""\t\tif (now != x->boot_seen) {
+\t\t\tx->boot_seen = now;""", """\t\tif (now != x->boot_seen) {
+\t\t\tx->boot_seen = now;
+\t\t\tif (x->created) jbox_redraw((t_jbox *)x); /* engine dot: red -> green */""", 1)
+assert 'Engine state dot' in t
+
 # Safety: no outlet references should remain.
 assert "out_eval" not in t, "out_eval left in generated file"
 assert "outlet_anything(x->out_eval" not in t, "eval outlet left in generated file"

@@ -40,6 +40,13 @@
   `index` responde `doesn't understand "index"` — esperado, el mensaje
   se internalizó en `scmax_index_refresh` (genera solo si falta el
   archivo y el engine está ready).
+- **Arranque sin cableado** (26-dic-2026): `@autostart` (default **0**,
+  `CLASS_ATTR_DEFAULT_SAVE`): si vale 1, un clock diferido (200 ms, tras
+  `jbox_ready`) llama `scmax_open`. Dot de estado en el margen izquierdo
+  de la title bar: cuadrado 10 px, rojo hasta que el engine está ready y
+  verde en ready (repaint en cada transición de boot en `scmax_flush`);
+  clickeable — toggle open/close. La mode-line tipo emacs
+  (`../scel-mode-line.md`) queda para una fase posterior.
 - **Fix nchan/bus en reopen** (26-dic-2026): al guardar y reabrir, ambas
   instancias reportaban `bus=0`. Causa: el patch no persistía los args
   posicionales (no hay `text`/`boxtext` en el box guardado; solo
