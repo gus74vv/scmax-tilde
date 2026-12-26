@@ -100,11 +100,13 @@ raro en Max.) Solo nombres limpios, sin variantes “for Powerline”.
 3. **Inventario de mensajes** (conservar / internalizar / eliminar) antes de
    tocar más superficie: `index` ya quedó interno (eval directo); quedan
    `snippets`, `theme`, etc. a revisar. [HECHO: `docs/MESSAGES.md`]
-4. **Title bar / mode-line** con los 6 contadores del server. [HECHO en
-   branch `feat/server-strip`: strip en la titlebar (dot + contadores
-   centrados + SCLang), refresh 1 Hz; `Sc3EngineStatus` local extendido
-   (divergencia registrada en `docs/PROVENANCE.md`). Falta verificar en
-   Max: valores reales, CPU, y que el strip no moleste al editar.]
+4. **Title bar / mode-line** con los 6 contadores del server. [HECHO y
+   verificado en Max en branch `feat/server-strip`: strip anclado a la
+   izquierda (`cpu` primero, `u/s/g/d`), dot circular de 8 px, auto-boot
+   al evaluar con el motor cerrado; `Sc3EngineStatus` local extendido
+   (divergencia registrada en `docs/PROVENANCE.md`). La segunda instancia
+   muestra el estado global del World y se attacha lazy al evaluar:
+   comportamiento aceptado, sin distinción visual por ahora.]
 
 ## Reglas duras
 
