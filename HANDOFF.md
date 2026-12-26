@@ -1,0 +1,76 @@
+# HANDOFF — scmax / `scmax~`
+
+> **Sesiones de 180k: leer este archivo primero.** Estado al cierre de la
+> sesión del 25-dic-2026. Al final de cada sesión, actualizar esta sección
+> (qué se hizo, qué quedó pendiente, próximo paso concreto).
+
+## Estado (25-dic-2026)
+
+- **Objeto**: `scmax~` (bundle `scmax~.mxo`). Spike de merge de `sc3~` +
+  `sc_code` de `../sc` (gus74vv/sc3-tilde) en un solo box editor+engine.
+- **Decisiones tomadas**: en `IDEAS.md` (sección "Decisiones tomadas"):
+  desarrollo aislado en este repo, primer spike = eval + audio, resize libre
+  mín. 320×120 / default 420×140, `World` compartido, mensajes de `sc3~`
+  conservados.
+- **Compila**: `external/build/scmax~` (Mach-O arm64, 3.8 MB) ✅ — binario
+  suelto, **no** bundle instalado todavía.
+- **Pendiente**: `./external/build.sh` nunca se corrió. Fallará en
+  `scripts/stage_bundle.sh` porque este repo aún no tiene
+  `phase1/compat/SCMaxCompat` ni `licenses/` (ver `docs/BUILD.md`).
+- **Sin probar en Max**: cero verificación runtime. El primer objetivo es
+  probarlo, no agregar features.
+
+## Próximos pasos (en orden)
+
+1. **Cerrar el bundle**: copiar `../sc/phase1/compat/SCMaxCompat` y
+   `../sc/licenses` a este repo (o parchear `stage_bundle.sh`), correr
+   `./external/build.sh` y gatear con `check_bundle.sh --self-contained`.
+2. **Probar en Max** (patch nuevo, sin `sc3~`/`sc_code`):
+   - `[scmax~]` → `open` (o `bang`) → escribir código, `⌘⏎` evalúa y suena
+     de ese mismo box. `info` muestra estado.
+   - Dos instancias: `[scmax~ 2 0]` y `[scmax~ 2 2]` (buses por instancia).
+   - Resize, `panic` (`⌘.` / `⌘/`), `close`.
+3. **Inventario de mensajes** (conservar / internalizar / eliminar) antes de
+   tocar más superficie: `index` ya quedó interno (eval directo); quedan
+   `snippets`, `theme`, etc. a revisar.
+4. **Fase posterior** (no ahora): title bar / mode-line con los 6 contadores
+   del server (`docs/SPIKE.md` § Limitaciones).
+
+## Reglas duras
+
+- **`../sc` no se toca.** Es la referencia y lo que funciona. Todo cambio va
+  en este repo. El build solo *lee* de ahí (vendor SC y payload en
+  build-time).
+- **`external/scmax.cpp` es generado**: no editarlo a mano. Editar
+  `tools/gen_scmax.py` y regenerar (`docs/SPIKE.md`).
+- **No instalar en el paquete `sc3-tilde`**: `build.sh` instala en
+  `~/Documents/Max 9/Library` (o `SCMAX_OUTDIR`).
+
+## Mapa de docs
+
+| Archivo | Para qué |
+|---|---|
+| `IDEAS.md` | Diseño: hechos verificados, decisiones, preguntas abiertas |
+| `docs/BUILD.md` | Prerequisitos, build, install, gates, troubleshooting |
+| `docs/SPIKE.md` | Cómo se hizo el merge, qué cambió, limitaciones |
+| `docs/PROVENANCE.md` | De dónde salió cada fuente (snapshot de `../sc`) |
+| `AGENTS.md` | Reglas para agentes/sesiones futuras en este repo |
+
+## Comandos mínimos
+
+```sh
+python3 tools/gen_scmax.py          # regenerar external/scmax.cpp
+cd external && make build/scmax~    # binario suelto (compila ✅)
+./external/build.sh                 # bundle + payload (pendiente, ver arriba)
+git status --short                  # debe quedar limpio al cerrar sesión
+```
+
+## Gotchas ya resueltos (no re-investigar)
+
+- Un `jbox` con audio va como `t_pxjbox` + `dsp_setupjbox` (patrón
+  `pictmeter~` del SDK), no como `t_jbox` + `dsp_setup`.
+- `jpatcher_syms.c` se compila en **C** (definiciones tentativas duplicadas
+  son legales en C, no en C++).
+- El eval del editor llama directo a `Sc3Engine::evalWithSetup` con el
+  contexto `~sc3out`/`~sc3n` de la instancia; `index` y el panic de teclado
+  también son directos (sin outlet).

@@ -1,0 +1,13 @@
+# macOS
+.DS_Store
+
+# build output (binarios, .o, dSYM, libsndfile generado)
+external/build/
+external/Frameworks/
+*.mxo
+*.dSYM
+*.o
+
+# python
+__pycache__/
+*.pyc

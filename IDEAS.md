@@ -1,6 +1,7 @@
 # scmax — ideas preliminares: fusionar `sc3~` y `sc_code`
 
-> Estado: **decisiones de diseño tomadas, sin código todavía**. Fecha: 25-dic-2026.
+> Estado: **spike en curso** (compila; sin probar en Max). Fecha: 25-dic-2026.
+> Estado actual y próximos pasos: [`HANDOFF.md`](HANDOFF.md).
 > Repo de origen: `../sc` (gus74vv/sc3-tilde) — `external/sc3_tilde.cpp`,
 > `external/sc_code/sc_code.cpp`, `external/Sc3Engine.cpp`.
 
