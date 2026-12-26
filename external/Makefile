@@ -41,7 +41,7 @@ $(SNDFILE):
 	@codesign --force --sign - $@ 2>/dev/null || \
 	  echo "WARNING: ad-hoc codesign failed on $@"
 
-.PHONY: all clean
+.PHONY: all clean test engine_test multi_test
 all: $(BIN)
 
 # jpatcher_syms.c is C (duplicate tentative definitions are legal in C, not C++):
@@ -62,6 +62,25 @@ $(BIN): scmax.cpp Sc3Engine.cpp Sc3Engine.h Sc3LangClient.h sc.mk $(SNDFILE) bui
 	    build/jpatcher_syms.o \
 	    $(SC_LIBS) $(EXTRA_LDFLAGS) \
 	    -o $@
+
+# --- headless tests (no Max), ported verbatim from ../sc @ e67ee56 --------
+# They compile against this repo's Sc3Engine.cpp (diverged from ../sc only
+# with the server-strip counters) and use ../phase1/compat/SCMaxCompat as
+# the compat module. Run from external/ (defaults are relative to it).
+engine_test: tests/engine_test.cpp Sc3Engine.cpp Sc3Engine.h Sc3LangClient.h $(SNDFILE)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) $(ARCHFLAGS) $(SC_CXX_INCLUDES) $(EXTRA_CXXFLAGS) \
+	    tests/engine_test.cpp Sc3Engine.cpp -o build/engine_test $(SC_LIBS) $(EXTRA_LDFLAGS)
+
+multi_test: tests/multi_test.cpp Sc3Engine.cpp Sc3Engine.h Sc3LangClient.h $(SNDFILE)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) $(ARCHFLAGS) $(SC_CXX_INCLUDES) $(EXTRA_CXXFLAGS) \
+	    tests/multi_test.cpp Sc3Engine.cpp -o build/multi_test $(SC_LIBS) $(EXTRA_LDFLAGS)
+
+test: engine_test multi_test
+	./build/engine_test
+	SC3_SR=44100 ./build/engine_test
+	./build/multi_test
 
 clean:
 	rm -rf build

@@ -32,7 +32,8 @@
   `scmax_eval_guard`/`scmax_dispatch_eval` (editor + `eval`/`send`/`set`/
   `evalfile`, sin cambiar semántica: `set` sin fade-in, `send` sin setup);
   mensaje `index` internalizado en `scmax_index_refresh`. Bundle instalado
-  y gates verdes; pendiente probar en Max el índice automático.
+  y gates verdes; índice automático verificado en Max (se genera solo
+  cuando falta, con el motor abierto).
 - **Test del cleanup** ✅ (26-dic-2026): `tests/make_cleanup_patch.py`
   genera `tests/cleanup.maxpat` + `tests/cleanup_evalfile.scd` (dos
   instancias bus 0/2, `loadbang` abre ambas; botones `evalfile`, `eval`,
@@ -67,6 +68,17 @@ Portado de `../sc` rama `feature/tab-reindent-selection` (`4afb00d` +
 `tools/gen_scmax.py`. Verificado en Max: Tab reindenta el rango,
 ⇧Tab outdenta, selección preservada. (En `../sc` queda pendiente
 mergear esa rama a main — fuera de este repo.)
+
+## Tests headless migrados (26-dic-2026)
+
+`external/tests/engine_test.cpp` + `multi_test.cpp` portados verbatim
+de `../sc @ e67ee56` (incluyen el caso 7g del `Synth` desnudo y el
+reset de `~sc3out`); targets `engine_test`/`multi_test`/`test` en
+`external/Makefile` contra el `Sc3Engine` local. Gate verde:
+`make -C external test` (engine a 48 kHz y 44.1 kHz + multi). Quedan
+fuera por ahora: `threadbus_logic_test` (necesita `phase1/TestClient.h`
++ fixture de class library, no presentes en scmax), `selfcontained_test`
+(payload staged) y los tests de editor (`sc_code_test`).
 
 ## Bare `Synth` toma el bus de la instancia (26-dic-2026, `e67ee56` integrado)
 
