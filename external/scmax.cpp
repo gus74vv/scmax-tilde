@@ -138,7 +138,7 @@
 #define PAD_Y 4.
 #define BAR_W 7.    /* width of the vertical scroll bar (on the right) */
 #define GUTTER_GAP 8. /* breathing room to the right of the line numbers (S5b) */
-#define SC_TITLE_TEXT "sclang" /* top strip (S5c), right-aligned */
+#define SC_TITLE_TEXT "SCLang" /* top strip (S5c), right-aligned */
 
 /* `@wrap 0` (= no wrap) uses this cell width: each line stays in a single row, which
  * is exactly the behavior before S5e. */

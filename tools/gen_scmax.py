@@ -48,6 +48,7 @@ t = t.replace(""" *   - evaluation: emits `eval <code>` (ONE symbol) to the `sc3
               """ *   - evaluation: DIRECT call to Sc3Engine (no outlet, no `sc3~` in the
  *     patch). The engine half of this file is the body of `sc3_tilde.cpp`.""")
 t = t.replace('#define SC_CODE_VERSION "0.9.14"', '#define SCMAX_VERSION "0.1.0-spike"')
+t = t.replace('#define SC_TITLE_TEXT "sclang"', '#define SC_TITLE_TEXT "SCLang"')
 
 # Includes for the engine half.
 t = t.replace('#include "jgraphics.h"',
