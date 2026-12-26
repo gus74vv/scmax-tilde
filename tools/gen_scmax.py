@@ -662,12 +662,14 @@ assert 'scmax_text_changed' in t, 'dirty marking not inserted'
 _help = '''/* --- Online help for the class / method under the caret (SC IDE's ⌘D is
  * not usable here: in Max ⌘D duplicates the object, so the chord never
  * reaches `key`). Classes: identifier starting with an uppercase letter.
- * Methods: `Class.method` (caret on the method) opens the class page at
- * the `#*method` anchor — `Class.method` is a class-side call, so the `*`
- * prefix is always right. Validated against the class index when it is
+ * Methods: a lowercase identifier (caret on the method, whatever the
+ * receiver) opens the global method index `Overviews/Methods.html#<name>`
+ * — like the SC IDE's Cmd+D, which lists every class defining that method,
+ * with no class binding. Validated against the class index when it is
  * loaded. The browser is the system default (`open`); no HelpBrowser /
  * engine needed. `help` message: `help` = word at caret, `help <Class>` /
- * `help <Class>.<method>` = explicit. */
+ * `help <method>` (or `help <Class>.<method>`: the method part only) =
+ * explicit. */
 static void scmax_word_bounds(const std::string &text, int caret, int *b, int *e)
 {
 	if (caret < 0) caret = 0;
@@ -687,19 +689,6 @@ static std::string scmax_word_at_caret(const std::string &text, int caret)
 	int b = 0, e = 0;
 	scmax_word_bounds(text, caret, &b, &e);
 	return text.substr((size_t)b, (size_t)(e - b));
-}
-
-/* The identifier just before a `.` at `pos` (spaces tolerated), or "". */
-static std::string scmax_receiver_before(const std::string &text, int pos)
-{
-	int p = pos;
-	while (p > 0 && (text[(size_t)p - 1] == ' ' || text[(size_t)p - 1] == '\t')) --p;
-	if (p == 0 || text[(size_t)p - 1] != '.') return std::string();
-	--p;
-	int b = p;
-	while (b > 0 && sc_code::Completer::is_word_byte((unsigned char)text[(size_t)b - 1])) --b;
-	if (b == p) return std::string();
-	return text.substr((size_t)b, (size_t)(p - b));
 }
 
 static bool scmax_open_url(t_scmax *x, const std::string &url)
@@ -735,20 +724,23 @@ static void scmax_open_help(t_scmax *x, const std::string &name)
 	scmax_open_url(x, "https://doc.sccode.org/Classes/" + name + ".html");
 }
 
-static void scmax_open_method_help(t_scmax *x, const std::string &owner, const std::string &method)
+static void scmax_open_method_help(t_scmax *x, const std::string &method)
 {
-	if (owner.empty() || !(owner[0] >= 'A' && owner[0] <= 'Z') || method.empty()) {
-		object_error((t_object *)x, "help: '%s.%s' is not a Class.method", owner.c_str(), method.c_str());
+	if (method.empty()) {
+		object_error((t_object *)x, "help: no method under the caret");
 		return;
 	}
 	if (x->index) {
 		scmax_index_refresh(x);
-		if (x->index->entries() > 0 && !x->index->find(owner, method)) {
-			object_error((t_object *)x, "help: '%s' has no method '%s' (index: %d entries)", owner.c_str(), method.c_str(), x->index->entries());
-			return;
+		if (x->index->entries() > 0) {
+			const std::vector<std::string> symbols = x->index->symbol_names();
+			if (std::find(symbols.begin(), symbols.end(), method) == symbols.end()) {
+				object_error((t_object *)x, "help: '%s' is not a known method (index: %d entries)", method.c_str(), x->index->entries());
+				return;
+			}
 		}
 	}
-	scmax_open_url(x, "https://doc.sccode.org/Classes/" + owner + ".html#*" + method);
+	scmax_open_url(x, "https://doc.sccode.org/Overviews/Methods.html#" + method);
 }
 
 static void scmax_help_at_caret(t_scmax *x)
@@ -762,12 +754,7 @@ static void scmax_help_at_caret(t_scmax *x)
 		scmax_open_help(x, word);
 		return;
 	}
-	const std::string recv = scmax_receiver_before(text, b);
-	if (!recv.empty() && recv[0] >= 'A' && recv[0] <= 'Z') {
-		scmax_open_method_help(x, recv, word);
-		return;
-	}
-	object_error((t_object *)x, "help: '%s' is not a class; for a method put the caret on `Class.method`", word.c_str());
+	scmax_open_method_help(x, word);
 }
 
 static void scmax_help_msg(t_scmax *x, t_symbol *s, long argc, t_atom *argv)
@@ -777,10 +764,14 @@ static void scmax_help_msg(t_scmax *x, t_symbol *s, long argc, t_atom *argv)
 		const char *name = atom_getsym(argv)->s_name;
 		const char *dot = std::strrchr(name, '.');
 		if (dot && dot != name && dot[1]) {
-			scmax_open_method_help(x, std::string(name, dot - name), dot + 1);
+			/* `Class.method`: search the method by name alone (no class binding). */
+			scmax_open_method_help(x, dot + 1);
 			return;
 		}
-		scmax_open_help(x, name);
+		if (name[0] >= 'A' && name[0] <= 'Z')
+			scmax_open_help(x, name);
+		else
+			scmax_open_method_help(x, name);
 		return;
 	}
 	scmax_help_at_caret(x);

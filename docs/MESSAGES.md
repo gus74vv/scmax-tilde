@@ -24,7 +24,7 @@ jload/jsave, dropfile, focus*) no son mensajes de usuario y no figuran.
 | `info` | `scmax_info` | Reporta estado del motor |
 | `console` | `scmax_console` | Espejo de salida a la consola de Max |
 | `debug` | `scmax_debug` | Dump de eval a `/tmp/scmax_eval_last.scd` (ayuda de desarrollo) |
-| `help` / `help <Clase>` / `help <Clase>.<método>` | `scmax_help_msg` | Abre la ayuda online de SC (`doc.sccode.org/Classes/<Clase>.html`, métodos con ancla `#*método`) en el navegador; sin argumento usa la palabra bajo el caret (sobre un método busca el receptor `Clase.` previo). Atajo: `⌘⇧D` (`⌘D` es duplicar objeto en Max) |
+| `help` / `help <Clase>` / `help <método>` | `scmax_help_msg` | Abre la ayuda online de SC en el navegador: clases en `doc.sccode.org/Classes/<Clase>.html`; métodos (cualquier identificador minúsculo, sin importar el receptor) en el índice global `Overviews/Methods.html#<método>`, como el `Cmd+D` del IDE. Sin argumento usa la palabra bajo el caret. Atajo: `⌘⇧D` (`⌘D` es duplicar objeto en Max) |
 
 ### Editor — conservar
 
