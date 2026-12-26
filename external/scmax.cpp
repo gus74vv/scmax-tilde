@@ -3549,7 +3549,7 @@ static void scmax_paint(t_scmax *x, t_object *view) {
 		double tx = rect.width - PAD_X - 2. - tw;
 		if (tx < PAD_X + 2.)
 			tx = PAD_X + 2.;
-		jgraphics_set_source_rgba(g, x->textcolor.red, x->textcolor.green, x->textcolor.blue, 0.55);
+		jgraphics_set_source_rgba(g, x->textcolor.red, x->textcolor.green, x->textcolor.blue, 0.9);
 		jgraphics_move_to(g, tx, x->ascent + 1.);
 		jgraphics_show_text(g, SC_TITLE_TEXT);
 		/* Engine state dot: red until ready, green when ready. Clickable
@@ -3570,13 +3570,13 @@ static void scmax_paint(t_scmax *x, t_object *view) {
 			const Sc3EngineStatus st = Sc3Engine::instance().status();
 			std::vector<std::string> parts;
 			if (st.ready) {
-				parts.push_back("units " + std::to_string(st.numUnits));
-				parts.push_back("graphs " + std::to_string(st.numGraphs));
-				parts.push_back("groups " + std::to_string(st.numGroups));
-				parts.push_back("defs " + std::to_string(st.numSynthDefs));
 				char cpu[32];
 				std::snprintf(cpu, sizeof(cpu), "cpu %.0f%%/%.0f%%", st.avgCPU, st.peakCPU);
 				parts.push_back(cpu);
+				parts.push_back("u " + std::to_string(st.numUnits));
+				parts.push_back("s " + std::to_string(st.numGraphs));
+				parts.push_back("g " + std::to_string(st.numGroups));
+				parts.push_back("d " + std::to_string(st.numSynthDefs));
 				if (st.sampleRate > 0.) {
 					char sr[16];
 					std::snprintf(sr, sizeof(sr), "%.1fk", st.sampleRate / 1000.);
@@ -3602,7 +3602,7 @@ static void scmax_paint(t_scmax *x, t_object *view) {
 				if (!label.empty()) {
 					double lw = 0., lh = 0.;
 					jgraphics_text_measure(g, label.c_str(), &lw, &lh);
-					jgraphics_set_source_rgba(g, x->textcolor.red, x->textcolor.green, x->textcolor.blue, 0.55);
+					jgraphics_set_source_rgba(g, x->textcolor.red, x->textcolor.green, x->textcolor.blue, 0.4);
 					jgraphics_move_to(g, (left + right - lw) * 0.5, x->ascent + 1.);
 					jgraphics_show_text(g, label.c_str());
 				}

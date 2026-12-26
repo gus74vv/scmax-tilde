@@ -615,6 +615,11 @@ assert 'scmax_autostart_tick' in t and 'CLASS_ATTR_DEFAULT_SAVE(c, "autostart"' 
 # Engine state dot in the title bar's left margin: red until the engine is
 # ready, green when ready; clickable (toggles open/close). Geometry is
 # shared between scmax_paint and scmax_mousedown.
+# "SCLang" stands out from the metrics strip: brighter than the strip (0.4).
+t = t.replace("""\t\tjgraphics_set_source_rgba(g, x->textcolor.red, x->textcolor.green, x->textcolor.blue, 0.55);
+\t\tjgraphics_move_to(g, tx, x->ascent + 1.);""", """\t\tjgraphics_set_source_rgba(g, x->textcolor.red, x->textcolor.green, x->textcolor.blue, 0.9);
+\t\tjgraphics_move_to(g, tx, x->ascent + 1.);""", 1)
+
 t = t.replace("""\t\tjgraphics_move_to(g, tx, x->ascent + 1.);
 \t\tjgraphics_show_text(g, SC_TITLE_TEXT);""", """\t\tjgraphics_move_to(g, tx, x->ascent + 1.);
 \t\tjgraphics_show_text(g, SC_TITLE_TEXT);
@@ -636,13 +641,13 @@ t = t.replace("""\t\tjgraphics_move_to(g, tx, x->ascent + 1.);
 \t\t\tconst Sc3EngineStatus st = Sc3Engine::instance().status();
 \t\t\tstd::vector<std::string> parts;
 \t\t\tif (st.ready) {
-\t\t\t\tparts.push_back("units " + std::to_string(st.numUnits));
-\t\t\t\tparts.push_back("graphs " + std::to_string(st.numGraphs));
-\t\t\t\tparts.push_back("groups " + std::to_string(st.numGroups));
-\t\t\t\tparts.push_back("defs " + std::to_string(st.numSynthDefs));
 \t\t\t\tchar cpu[32];
 \t\t\t\tstd::snprintf(cpu, sizeof(cpu), "cpu %.0f%%/%.0f%%", st.avgCPU, st.peakCPU);
 \t\t\t\tparts.push_back(cpu);
+\t\t\t\tparts.push_back("u " + std::to_string(st.numUnits));
+\t\t\t\tparts.push_back("s " + std::to_string(st.numGraphs));
+\t\t\t\tparts.push_back("g " + std::to_string(st.numGroups));
+\t\t\t\tparts.push_back("d " + std::to_string(st.numSynthDefs));
 \t\t\t\tif (st.sampleRate > 0.) {
 \t\t\t\t\tchar sr[16];
 \t\t\t\t\tstd::snprintf(sr, sizeof(sr), "%.1fk", st.sampleRate / 1000.);
@@ -668,7 +673,7 @@ t = t.replace("""\t\tjgraphics_move_to(g, tx, x->ascent + 1.);
 \t\t\t\tif (!label.empty()) {
 \t\t\t\t\tdouble lw = 0., lh = 0.;
 \t\t\t\t\tjgraphics_text_measure(g, label.c_str(), &lw, &lh);
-\t\t\t\t\tjgraphics_set_source_rgba(g, x->textcolor.red, x->textcolor.green, x->textcolor.blue, 0.55);
+\t\t\t\t\tjgraphics_set_source_rgba(g, x->textcolor.red, x->textcolor.green, x->textcolor.blue, 0.4);
 \t\t\t\t\tjgraphics_move_to(g, (left + right - lw) * 0.5, x->ascent + 1.);
 \t\t\t\t\tjgraphics_show_text(g, label.c_str());
 \t\t\t\t}
