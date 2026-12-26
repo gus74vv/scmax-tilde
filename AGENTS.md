@@ -7,9 +7,29 @@ Pi (`~/.pi/agent/AGENTS.md`) siguen vigentes; esto es específico del proyecto.
 
 1. Leer `HANDOFF.md` primero. Después `IDEAS.md` solo si hace falta diseño.
 2. `git status --short` y `git log --oneline -3` para ubicarse.
-3. Las sesiones son cortas (180k): preferir `codemode` con filtro adentro
-   para exploraciones; no re-leer `external/scmax.cpp` entero (4298 líneas)
-   — está generado; la fuente de verdad es `tools/gen_scmax.py` + `../sc`.
+3. Las sesiones son cortas (180k): no re-leer `external/scmax.cpp` entero
+   (4298 líneas) — está generado; la fuente de verdad es
+   `tools/gen_scmax.py` + `../sc`.
+
+## Codemode (obligatorio)
+
+- Toda búsqueda o lectura no trivial (`ls`, `test -e` o un archivo chico
+  conocido son lo único que va directo) va vía `codemode`: el comando adentro,
+  el filtro adentro, y `text()` **solo** lo necesario. Prohibido el patrón
+  "corro el comando crudo y después filtro lo que sale": los outputs grandes
+  se filtran en el sandbox, no en el contexto.
+- Antes del primer uso en una sesión: leer
+  `docs/codemode.md` de pi (ruta en el `AGENTS.md` global).
+- Llamadas independientes → batchear (`Promise.allSettled`) en un solo bloque;
+  dependientes → encadenarlas dentro del mismo script.
+- Lo que necesite analizarse a fondo: bloque relevante completo, no resumen.
+  Salida grande que hará falta después → archivo, no contexto.
+- Escape hatch: si una llamada a codemode se bloquea, da error o el resultado
+  es incompleto, rehacer **esa** llamada puntual con las tools normales
+  (`bash`, `read`). No reintentar codemode a ciegas.
+- No llamar `models.classify()` ni `models.generateImages()` sin autorización
+  explícita del usuario (excepción: modelos `nvidia`/`nvidia-nim` y
+  `openrouter` `*:free`).
 
 ## Reglas del proyecto
 
