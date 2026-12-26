@@ -33,6 +33,12 @@
   `evalfile`, sin cambiar semántica: `set` sin fade-in, `send` sin setup);
   mensaje `index` internalizado en `scmax_index_refresh`. Bundle instalado
   y gates verdes; pendiente probar en Max el índice automático.
+- **Test del cleanup** (26-dic-2026): `tests/make_cleanup_patch.py` genera
+  `tests/cleanup.maxpat` + `tests/cleanup_evalfile.scd`: dos instancias
+  (bus 0 y bus 2), `loadbang` abre ambas, y botones para `evalfile`,
+  `eval`, `send`, `set`, `index` (no-op esperado), `info`, `panic`, con
+  los resultados esperados en un comment box. **Pendiente: abrirlo en
+  Max y seguir el checklist**.
 - **Fix nchan/bus en reopen** (26-dic-2026): al guardar y reabrir, ambas
   instancias reportaban `bus=0`. Causa: el patch no persistía los args
   posicionales (no hay `text`/`boxtext` en el box guardado; solo
