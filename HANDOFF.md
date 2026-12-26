@@ -96,7 +96,7 @@ raro en Max.) Solo nombres limpios, sin variantes “for Powerline”.
   y verificado (`550. 320.` en el binario). Solo afecta a creaciones
   nuevas; los patches guardados conservan su `rect`.
 
-- **Panic sin duplicado** (26-dic-2026): `⌘/` ya no imprime la línea
+- **Panic sin duplicado verificado en Max** (26-dic-2026): `⌘/` ya no imprime la línea
   desnuda `scmax~: panic`; queda solo `scmax~: panic: CmdPeriod.run
   (nodes + clocks + hooks)` vía `scmax_note` en `scmax_panic` (el
   `object_post` redundante del handler de teclado se eliminó en
