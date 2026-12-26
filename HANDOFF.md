@@ -90,11 +90,17 @@ Nombre inválido: error y sin cambios. Lista actual: `menlo`, `monaco`,
 `spacemono`, `ptmono`, `andalemono`. (`sourcecodepro` salió: espaciado
 raro en Max.) Solo nombres limpios, sin variantes “for Powerline”.
 
-- **Default size 550×320** (26-dic-2026): medido de la captura, el editor
+- **Default size 550×320 verificado en Max** (26-dic-2026): medido de la captura, el editor
   de referencia era 545×322 lógico (zoom 200%: 1090×644 px vs. 840×280 px
   del `scmax~` nuevo). Override en `tools/gen_scmax.py`; bundle instalado
   y verificado (`550. 320.` en el binario). Solo afecta a creaciones
   nuevas; los patches guardados conservan su `rect`.
+
+- **Panic sin duplicado** (26-dic-2026): `⌘/` ya no imprime la línea
+  desnuda `scmax~: panic`; queda solo `scmax~: panic: CmdPeriod.run
+  (nodes + clocks + hooks)` vía `scmax_note` en `scmax_panic` (el
+  `object_post` redundante del handler de teclado se eliminó en
+  `tools/gen_scmax.py`).
 
 ## Próximos pasos (en orden)
 

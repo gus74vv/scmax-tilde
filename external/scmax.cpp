@@ -4001,8 +4001,7 @@ static long scmax_key(t_scmax *x, t_object *patcherview, long keycode, long modi
 	const bool slash_key = (keycode == K_SLASH || textcharacter == '/');
 	const bool panic_key = (keycode == K_PERIOD && (cmd || ctrl)) || (slash_key && cmd);
 	if (panic_key) {
-		object_post((t_object *)x, "panic");
-		scmax_panic(x);
+		scmax_panic(x); /* notes the detailed line */
 		return 1;
 	}
 

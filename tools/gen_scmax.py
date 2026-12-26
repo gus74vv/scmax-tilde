@@ -170,6 +170,11 @@ for _ln in t.splitlines(keepends=True):
         _out.append(_ln)
 assert _seen == 2, f"expected 2 outlet eval sites, got {_seen}"
 t = "".join(_out)
+# Keyboard panic: drop the bare `object_post "panic"` — scmax_panic already
+# notes the detailed line ("panic: CmdPeriod.run ..."), so the bare one was
+# a duplicate. Message `panic`/`stop` go straight to scmax_panic too.
+t = t.replace("\tif (panic_key) {\n\t\tobject_post((t_object *)x, \"panic\");\n\t\tscmax_panic(x);",
+              "\tif (panic_key) {\n\t\tscmax_panic(x); /* notes the detailed line */", 1)
 # Engine section goes right after the struct (before the evaluation section),
 # so the editor code can call scmax_require_engine / scmax_panic / ... .
 marker = "static t_class *s_scmax_class = NULL;"
