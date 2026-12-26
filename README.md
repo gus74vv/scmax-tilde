@@ -1,16 +1,112 @@
-# scmax
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+# scmax~ — SuperCollider inside Max, in one box
 
-Spike en curso: fusionar `sc3~` y `sc_code` de
-[gus74vv/sc3-tilde](../sc) en un solo objeto — un box que es editor y engine a
-la vez, estilo `textedit`.
+`scmax~` merges the two objects of [sc3-tilde](https://github.com/gus74vv/sc3-tilde)
+— `sc3~` (the SuperCollider engine) and `sc_code` (the in-patch code editor) —
+into a single Max object: the box you type in is the box that evaluates and
+makes sound. The engine (sclang + scsynth) runs in-process inside Max, so a
+patch does not depend on anything else running on the machine.
 
-- `../sc` — repo de origen (engine + editor actuales).
-- [`HANDOFF.md`](HANDOFF.md) — **leer primero**: estado actual, próximos
-  pasos y reglas. Se actualiza al cerrar cada sesión.
-- [`IDEAS.md`](IDEAS.md) — decisiones tomadas (objeto `scmax~`, desarrollo
-  aislado en este repo, primer spike: eval + audio), hechos verificados,
-  identidad de instancia en el title bar, mode-line del server, qué se
-  conserva y preguntas abiertas.
-- [`docs/BUILD.md`](docs/BUILD.md) — prerequisitos, build, install y gates.
-- [`docs/SPIKE.md`](docs/SPIKE.md) — cómo se hizo el merge y limitaciones.
-- [`docs/PROVENANCE.md`](docs/PROVENANCE.md) — snapshot de `../sc` usado.
+```
+ ┌──────────────┐
+ │  scmax~      │  ⌘Return evaluates the block around the caret, in place
+ │  (editor)    │  audio → multichannel outlet (Max signals)
+ └──────┬───────┘  error / post (text outlets)
+        │
+        └─ one shared engine: every [scmax~] serves its own bus range
+```
+
+## Requirements
+
+* **macOS 11 or newer, Apple Silicon (arm64).**
+* **Max 9** (tested with 9.2).
+* **SuperCollider 3.14.1** (*recommended, not required at run time*) — launching
+  it once creates `~/Library/Application Support/SuperCollider`, with the
+  `sclang_conf.yaml`, `Extensions` and `downloaded-quarks` that `scmax~`
+  compiles at `open`. A Quark installed from the IDE, or a `.sc` file dropped
+  in `Extensions`, is part of your patch's library after the next boot.
+
+The machine that runs the object does not need SuperCollider installed. The
+`.mxo` carries the 3.14.1 payload — class library, stock `.scx` UGens, sounds,
+HID tables — together with its own copy of libsndfile, so the engine boots on
+a Mac that has never seen the SC IDE. Building needs an installation (the
+payload is staged from `/Applications/SuperCollider.app`) and a pre-built
+vendored SuperCollider in `../sc/vendor/supercollider/build`.
+
+## Quick start
+
+Create `[scmax~]`, send it `open` (or `bang`), and evaluate with `⌘Return`:
+a bare `.play` uses the object's own bus range, so code sounds from that box
+alone. Two instances share one engine on different buses:
+
+```
+[scmax~ 2 0]   → buses 0-1
+[scmax~ 2 2]   → buses 2-3
+```
+
+Arguments: `[scmax~ channels bus]`, channels 1-16, `bus + channels <= 64`.
+`@ins N` adds N signal inlets (inlet 2 is `SoundIn.ar(0)`, inlet 3
+`SoundIn.ar(1)`, …). Outlets, left to right: audio (one `multichannelsignal`
+outlet, expanded to the channel count), error, post.
+
+## Messages
+
+| Message | What it does |
+|---|---|
+| `open` / `close` | Boot / shut down the engine (idempotent) |
+| `bang` | Boot if needed, otherwise report state |
+| `eval <code>` | Evaluate SuperCollider code |
+| `send <expr>` | Evaluate an expression as code (`send x.release(2)`) |
+| `set <target> <key> <value>…` | `x.set(\freq, 300)` without quoting |
+| `evalfile <path>` | Evaluate a whole `.scd` file |
+| `panic` / `hardstop` / `freeall` | `CmdPeriod.run` / `CmdPeriod.hardRun` / `s.freeAll` |
+| `info` | Report engine state, port, audio path |
+| `console 0/1` | Text to the text outlets only / also to the Max console |
+| `debug 1` | Dump each eval to `/tmp/scmax_eval_last.scd` |
+| `webhelp [<Class>\|<method>]` | Open the online SC docs in the browser (`⌘⇧D` on the word under the caret) |
+| `theme <key>` / `themes`, `font <key>` / `fonts` | Editor presets and listings |
+| `snippets <path>` | Load a snippets file (`snip.key` + `⌘Return` expands) |
+
+The editor keeps the `sc_code` behavior: `⇧Return` / `⌘Return` /
+`⌘⇧Return` evaluation, syntax highlighting, undo, auto-indent, bracket
+matching, `.scd` open/save, and a bottom bar with the signature of the call
+under the caret plus completion. The call-aid index writes itself when it is
+missing and the engine is open.
+
+## Building from source
+
+```sh
+python3 tools/gen_scmax.py     # regenerate external/scmax.cpp
+cd external && ./build.sh      # bundle + install in ~/Documents/Max 9/Packages/scmax
+```
+
+`external/scmax.cpp` is **generated** — never edit it by hand; edit
+`tools/gen_scmax.py` and regenerate. `../sc` is read only at build time
+(vendored SuperCollider, payload) and is never modified.
+
+Headless gate (no Max needed):
+
+```sh
+make -C external test          # engine_test (48 kHz + 44.1 kHz), multi_test,
+                               # threadbus_logic_test, selfcontained_test,
+                               # editor core tests
+```
+
+## Status
+
+Spike (`0.1.0-spike`): eval + audio, per-instance buses, mode-line with the
+server counters, help patch (`external/help/scmax~.maxhelp`, generated by
+`tools/make_help.py`), and the headless test gate ported from `sc3-tilde`.
+
+## Documentation
+
+* [`HANDOFF.md`](HANDOFF.md) — read first: current state, next steps, hard rules.
+* [`IDEAS.md`](IDEAS.md) — design decisions and open questions.
+* [`docs/BUILD.md`](docs/BUILD.md) — prerequisites, build, install, gates.
+* [`docs/SPIKE.md`](docs/SPIKE.md) — how the merge was done and its limits.
+* [`docs/MESSAGES.md`](docs/MESSAGES.md) — message and attribute inventory.
+* [`docs/PROVENANCE.md`](docs/PROVENANCE.md) — `../sc` snapshot used.
+
+## License
+
+GPL-3.0-only.
