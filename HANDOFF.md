@@ -80,6 +80,18 @@ outlets) — **aceptado**. Verificado en Max con `tests/cleanup.maxpat`
 (una sola instancia → `mc.dac~`, sin `print`: `info` muestra
 `dsp64 numouts=2` y suenan 440/550 Hz en cada canal).
 
+## `@font` (26-dic-2026, pendiente verificar en Max)
+
+Lista curada de monospace, espejo de `@theme`: `@font <key>` con enum en
+el Inspector (`menlo`, `monaco`, `sfmono`, `courier`, `couriernew`,
+`jetbrainsmono`, `hack`, `sourcecodepro`), mensajes `font`/`fonts`,
+setter que invalida métricas y re-pinta; `paint` usa la familia elegida
+vía `scmax_font_family`. Nombre inválido: error y sin cambios.
+Implementado en `tools/gen_scmax.py` (regenerado, compila, bundle
+instalado). Falta probar en Max: cambiar `@font` en el Inspector y por
+mensaje, guardar/reabrir, y confirmar que las métricas (gutter, wrap)
+se recalibran.
+
 ## Próximos pasos (en orden)
 
 1. **Probar en Max** (patch nuevo, sin `sc3~`/`sc_code`): [HECHO — ver Estado]

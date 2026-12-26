@@ -210,6 +210,7 @@ typedef struct _sc_code {
 	t_jrgba bgcolor, textcolor, selcolor, caretcolor; /* base */
 	t_jrgba curlinecolor;       /* background of the caret line (0.9.12) */
 	t_symbol *theme;            /* @theme: canonical name of the preset in use (0.9.13) */
+	t_symbol *font;             /* @font: curated monospace key (see scmax_font_family) */
 	t_jrgba keywordcolor, builtincolor, primitivecolor, classcolor; /* tokens */
 	t_jrgba symbolcolor, stringcolor, charcolor, numbercolor;
 	t_jrgba envvarcolor, commentcolor, bracketcolor, operatorcolor;
@@ -2117,6 +2118,71 @@ static t_max_err scmax_set_fontsize(t_scmax *x, t_object *attr, long argc, t_ato
 	return MAX_ERR_NONE;
 }
 
+/* --- @font: curated monospace families (mirrors @theme) ------------------- */
+/* Keys are single tokens (the Inspector enum is space-separated); the family
+ * passed to jgraphics may contain spaces. The setter accepts either, stores
+ * the key, and rejects unknown names without changing anything. */
+struct scmax_font_entry { const char *key; const char *family; };
+static const scmax_font_entry kScmaxFonts[] = {
+	{"menlo", "Menlo"},
+	{"monaco", "Monaco"},
+	{"sfmono", "SF Mono"},
+	{"courier", "Courier"},
+	{"couriernew", "Courier New"},
+	{"jetbrainsmono", "JetBrains Mono"},
+	{"hack", "Hack"},
+	{"sourcecodepro", "Source Code Pro"},
+};
+static bool scmax_font_ci_eq(const char *a, const char *b) {
+	if (!a || !b) return false;
+	while (*a && *b) {
+		char ca = *a, cb = *b;
+		if (ca >= 'A' && ca <= 'Z') ca += 32;
+		if (cb >= 'A' && cb <= 'Z') cb += 32;
+		if (ca != cb) return false;
+		++a; ++b;
+	}
+	return *a == *b;
+}
+static const scmax_font_entry *scmax_font_find(const char *name) {
+	if (!name) return NULL;
+	for (const auto &e : kScmaxFonts)
+		if (scmax_font_ci_eq(name, e.key) || scmax_font_ci_eq(name, e.family))
+			return &e;
+	return NULL;
+}
+static const char *scmax_font_family(const char *key) {
+	const scmax_font_entry *e = scmax_font_find(key);
+	return e ? e->family : "Menlo"; /* unknown: fall back, never crash paint */
+}
+static void scmax_font_keys(std::string *out) {
+	for (size_t i = 0; i < sizeof(kScmaxFonts) / sizeof(kScmaxFonts[0]); ++i) {
+		if (i) out->append(" ");
+		out->append(kScmaxFonts[i].key);
+	}
+}
+static t_max_err scmax_set_font(t_scmax *x, t_object *attr, long argc, t_atom *argv) {
+	(void)attr;
+	if (!argc || !argv) return MAX_ERR_NONE;
+	const char *name = atom_getsym(argv)->s_name;
+	const scmax_font_entry *e = scmax_font_find(name);
+	if (!e) {
+		std::string list; scmax_font_keys(&list);
+		object_error((t_object *)x, "font: there is no \"%s\" (available: %s)", name, list.c_str());
+		return MAX_ERR_NONE;
+	}
+	x->font = gensym((char *)e->key); /* canonical key, not what the user typed */
+	x->metrics_for = -1.; /* the next paint measures again (new face, new metrics) */
+	if (x->created) jbox_redraw((t_jbox *)x);
+	return MAX_ERR_NONE;
+}
+static void scmax_font_msg(t_scmax *x, t_symbol *s) {
+	t_atom a[1]; atom_setsym(a, s); scmax_set_font(x, NULL, 1, a);
+}
+static void scmax_fonts_msg(t_scmax *x) {
+	std::string list; scmax_font_keys(&list);
+	object_post((t_object *)x, "fonts: %s (in use: %s)", list.c_str(), x->font ? x->font->s_name : "?");
+}
 static t_max_err scmax_set_tabwidth(t_scmax *x, t_object *attr, long argc, t_atom *argv) {
 	if (!argc || !argv)
 		return MAX_ERR_NONE;
@@ -2414,6 +2480,9 @@ C74_EXPORT void ext_main(void *r) {
 	std::string theme_menu;
 	scmax_theme_names(&theme_menu);
 
+	std::string font_menu;
+	scmax_font_keys(&font_menu);
+
 	c = class_new("scmax~", (method)scmax_new, (method)scmax_free, sizeof(t_scmax), (method)NULL,
 				  A_GIMME, 0L);
 
@@ -2470,6 +2539,14 @@ C74_EXPORT void ext_main(void *r) {
 	CLASS_ATTR_DOUBLE(c, "fontsize", 0, t_scmax, font_size);
 	CLASS_ATTR_ACCESSORS(c, "fontsize", NULL, (method)scmax_set_fontsize);
 	CLASS_ATTR_DEFAULT_SAVE(c, "fontsize", 0, "12.");
+
+	/* --- @font: curated monospace list (enum from the table above) --- */
+	CLASS_ATTR_SYM(c, "font", 0, t_scmax, font);
+	CLASS_ATTR_ACCESSORS(c, "font", NULL, (method)scmax_set_font);
+	CLASS_ATTR_DEFAULT_SAVE(c, "font", 0, "menlo");
+	CLASS_ATTR_ENUM(c, "font", 0, font_menu.c_str());
+	class_addmethod(c, (method)scmax_font_msg, "font", A_SYM, 0);
+	class_addmethod(c, (method)scmax_fonts_msg, "fonts", 0);
 
 	CLASS_ATTR_LONG(c, "tabwidth", 0, t_scmax, tabwidth);
 	CLASS_ATTR_ACCESSORS(c, "tabwidth", NULL, (method)scmax_set_tabwidth);
@@ -2825,6 +2902,7 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv) {
 	x->sb_grab = 0.;
 	x->scrollspeed = 3.;
 	x->theme = NULL; /* 0.9.13: the preset (@theme); NULL = the factory one */
+	x->font = gensym("menlo"); /* @font: default; attr_dictionary_process may override */
 
 	attr_dictionary_process((t_object *)x, d); /* box attributes (rect, …) */
 	/* 0.9.13: the palette, AFTER the attributes: a color written by hand in the box (or
@@ -3418,7 +3496,7 @@ static void scmax_paint(t_scmax *x, t_object *view) {
 	jgraphics_set_source_rgba(g, x->bgcolor.red, x->bgcolor.green, x->bgcolor.blue, x->bgcolor.alpha);
 	jgraphics_fill(g);
 
-	jgraphics_select_font_face(g, "Menlo", JGRAPHICS_FONT_SLANT_NORMAL, JGRAPHICS_FONT_WEIGHT_NORMAL);
+	jgraphics_select_font_face(g, scmax_font_family(x->font ? x->font->s_name : "menlo"), JGRAPHICS_FONT_SLANT_NORMAL, JGRAPHICS_FONT_WEIGHT_NORMAL);
 	jgraphics_set_font_size(g, x->font_size); /* always: the context belongs to the patcher, not to us */
 	scmax_update_metrics(x, g);
 	x->gutter_w = scmax_gutter_width(x); /* it can change when lines are added */

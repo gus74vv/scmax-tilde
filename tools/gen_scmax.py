@@ -685,6 +685,107 @@ t = t.replace('\tclass_addmethod(c, (method)scmax_mouseenter, "mouseenter", A_CA
               '\tclass_addmethod(c, (method)scmax_mouseenter, "mouseenter", A_CANT, 0);\n\tclass_addmethod(c, (method)scmax_mousemove, "mousemove", A_CANT, 0);', 1)
 assert 'scmax_mousemove' in t and 'JMOUSE_CURSOR_POINTINGHAND' in t
 
+# @font: curated monospace families (mirrors @theme). Keys are single tokens
+# (the Inspector enum is space-separated); families may contain spaces.
+# Unknown names are rejected, like @theme; paint falls back to Menlo.
+t = t.replace("\tt_symbol *theme;            /* @theme: canonical name of the preset in use (0.9.13) */",
+              "\tt_symbol *theme;            /* @theme: canonical name of the preset in use (0.9.13) */\n"
+              "\tt_symbol *font;             /* @font: curated monospace key (see scmax_font_family) */", 1)
+assert "t_symbol *font;" in t, "@font field not added"
+
+_font_block = '''/* --- @font: curated monospace families (mirrors @theme) ------------------- */
+/* Keys are single tokens (the Inspector enum is space-separated); the family
+ * passed to jgraphics may contain spaces. The setter accepts either, stores
+ * the key, and rejects unknown names without changing anything. */
+struct scmax_font_entry { const char *key; const char *family; };
+static const scmax_font_entry kScmaxFonts[] = {
+\t{"menlo", "Menlo"},
+\t{"monaco", "Monaco"},
+\t{"sfmono", "SF Mono"},
+\t{"courier", "Courier"},
+\t{"couriernew", "Courier New"},
+\t{"jetbrainsmono", "JetBrains Mono"},
+\t{"hack", "Hack"},
+\t{"sourcecodepro", "Source Code Pro"},
+};
+static bool scmax_font_ci_eq(const char *a, const char *b) {
+\tif (!a || !b) return false;
+\twhile (*a && *b) {
+\t\tchar ca = *a, cb = *b;
+\t\tif (ca >= 'A' && ca <= 'Z') ca += 32;
+\t\tif (cb >= 'A' && cb <= 'Z') cb += 32;
+\t\tif (ca != cb) return false;
+\t\t++a; ++b;
+\t}
+\treturn *a == *b;
+}
+static const scmax_font_entry *scmax_font_find(const char *name) {
+\tif (!name) return NULL;
+\tfor (const auto &e : kScmaxFonts)
+\t\tif (scmax_font_ci_eq(name, e.key) || scmax_font_ci_eq(name, e.family))
+\t\t\treturn &e;
+\treturn NULL;
+}
+static const char *scmax_font_family(const char *key) {
+\tconst scmax_font_entry *e = scmax_font_find(key);
+\treturn e ? e->family : "Menlo"; /* unknown: fall back, never crash paint */
+}
+static void scmax_font_keys(std::string *out) {
+\tfor (size_t i = 0; i < sizeof(kScmaxFonts) / sizeof(kScmaxFonts[0]); ++i) {
+\t\tif (i) out->append(" ");
+\t\tout->append(kScmaxFonts[i].key);
+\t}
+}
+static t_max_err scmax_set_font(t_scmax *x, t_object *attr, long argc, t_atom *argv) {
+\t(void)attr;
+\tif (!argc || !argv) return MAX_ERR_NONE;
+\tconst char *name = atom_getsym(argv)->s_name;
+\tconst scmax_font_entry *e = scmax_font_find(name);
+\tif (!e) {
+\t\tstd::string list; scmax_font_keys(&list);
+\t\tobject_error((t_object *)x, "font: there is no \\"%s\\" (available: %s)", name, list.c_str());
+\t\treturn MAX_ERR_NONE;
+\t}
+\tx->font = gensym((char *)e->key); /* canonical key, not what the user typed */
+\tx->metrics_for = -1.; /* the next paint measures again (new face, new metrics) */
+\tif (x->created) jbox_redraw((t_jbox *)x);
+\treturn MAX_ERR_NONE;
+}
+static void scmax_font_msg(t_scmax *x, t_symbol *s) {
+\tt_atom a[1]; atom_setsym(a, s); scmax_set_font(x, NULL, 1, a);
+}
+static void scmax_fonts_msg(t_scmax *x) {
+\tstd::string list; scmax_font_keys(&list);
+\tobject_post((t_object *)x, "fonts: %s (in use: %s)", list.c_str(), x->font ? x->font->s_name : "?");
+}'''
+t = t.replace("static t_max_err scmax_set_tabwidth", _font_block + "\nstatic t_max_err scmax_set_tabwidth", 1)
+assert "static t_max_err scmax_set_font" in t, "@font setter not added"
+
+t = t.replace("\tx->theme = NULL; /* 0.9.13: the preset (@theme); NULL = the factory one */",
+              "\tx->theme = NULL; /* 0.9.13: the preset (@theme); NULL = the factory one */\n"
+              "\tx->font = gensym(\"menlo\"); /* @font: default; attr_dictionary_process may override */", 1)
+assert 'x->font = gensym("menlo")' in t, "@font default not added"
+
+t = t.replace('jgraphics_select_font_face(g, "Menlo", JGRAPHICS_FONT_SLANT_NORMAL, JGRAPHICS_FONT_WEIGHT_NORMAL);',
+              'jgraphics_select_font_face(g, scmax_font_family(x->font ? x->font->s_name : "menlo"), JGRAPHICS_FONT_SLANT_NORMAL, JGRAPHICS_FONT_WEIGHT_NORMAL);', 1)
+assert 'scmax_font_family(x->font' in t, "paint not using @font"
+
+t = t.replace("\tstd::string theme_menu;\n\tscmax_theme_names(&theme_menu);",
+              "\tstd::string theme_menu;\n\tscmax_theme_names(&theme_menu);\n\n"
+              "\tstd::string font_menu;\n\tscmax_font_keys(&font_menu);", 1)
+assert 'scmax_font_keys(&font_menu)' in t, "@font menu not built"
+
+t = t.replace('\tCLASS_ATTR_DEFAULT_SAVE(c, "fontsize", 0, "12.");',
+              '\tCLASS_ATTR_DEFAULT_SAVE(c, "fontsize", 0, "12.");\n\n'
+              '\t/* --- @font: curated monospace list (enum from the table above) --- */\n'
+              '\tCLASS_ATTR_SYM(c, "font", 0, t_scmax, font);\n'
+              '\tCLASS_ATTR_ACCESSORS(c, "font", NULL, (method)scmax_set_font);\n'
+              '\tCLASS_ATTR_DEFAULT_SAVE(c, "font", 0, "menlo");\n'
+              '\tCLASS_ATTR_ENUM(c, "font", 0, font_menu.c_str());\n'
+              '\tclass_addmethod(c, (method)scmax_font_msg, "font", A_SYM, 0);\n'
+              '\tclass_addmethod(c, (method)scmax_fonts_msg, "fonts", 0);', 1)
+assert 'CLASS_ATTR_ENUM(c, "font"' in t and 'scmax_fonts_msg' in t, "@font registration not added"
+
 # Safety: no outlet references should remain.
 assert "out_eval" not in t, "out_eval left in generated file"
 assert "outlet_anything(x->out_eval" not in t, "eval outlet left in generated file"
