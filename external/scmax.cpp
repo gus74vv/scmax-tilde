@@ -2381,7 +2381,7 @@ C74_EXPORT void ext_main(void *r) {
 
 	c->c_flags |= CLASS_FLAG_NEWDICTIONARY; /* UI object: Max passes a dictionary (see jbox_new) */
 	jbox_initclass(c, 0);
-	class_dspinit(c);
+	class_dspinitjbox(c); /* jbox DSP class: first field is t_jbox, not t_pxobject */
 	class_addmethod(c, (method)scmax_dsp64, "dsp64", A_CANT, 0);
 	class_addmethod(c, (method)scmax_assist, "assist", A_CANT, 0);
 	class_addattr(c, attr_offset_new("ins", USESYM(long), 0, (method)0L, (method)scmax_ins_set, calcoffset(t_scmax, ins)));

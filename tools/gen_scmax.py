@@ -143,7 +143,7 @@ t = t.replace(marker, marker + "\n\nstatic const double kFadeSeconds = 0.008;\ns
 
 # ext_main: dsp + engine registration.
 t = t.replace("\tjbox_initclass(c, 0);",
-              "\tjbox_initclass(c, 0);\n\tclass_dspinit(c);\n"
+              "\tjbox_initclass(c, 0);\n\tclass_dspinitjbox(c); /* jbox DSP class: first field is t_jbox, not t_pxobject */\n"
               '\tclass_addmethod(c, (method)scmax_dsp64, "dsp64", A_CANT, 0);\n'
               '\tclass_addmethod(c, (method)scmax_assist, "assist", A_CANT, 0);\n'
               '\tclass_addattr(c, attr_offset_new("ins", USESYM(long), 0, (method)0L, (method)scmax_ins_set, calcoffset(t_scmax, ins)));\n'
