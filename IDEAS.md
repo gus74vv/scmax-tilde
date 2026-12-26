@@ -1,4 +1,4 @@
-# sc3ide — ideas preliminares: fusionar `sc3~` y `sc_code`
+# scmax — ideas preliminares: fusionar `sc3~` y `sc_code`
 
 > Estado: **idea, no decidida**. Sin código todavía. Fecha: 25-dic-2026.
 > Repo de origen: `../sc` (gus74vv/sc3-tilde) — `external/sc3_tilde.cpp`,
@@ -72,5 +72,5 @@ cable vs. `getnamed` vs. nombre hardcodeado queda **obsoleto**.
   muestra bus por instancia + stats globales.
 - **Release**: ¿un solo bundle o mantener `sc_code` standalone para quien
   quiera editor sin engine? ¿El `sc_code` actual queda deprecated?
-- **Nombre**: `sc3ide` (propuesto). Alternativas barajadas: `sc3editor`,
+- **Nombre**: `scmax` (propuesto). Alternativas barajadas: `sc3editor`,
   `sc3-studio`.

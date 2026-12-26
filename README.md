@@ -1,4 +1,4 @@
-# sc3ide
+# scmax
 
 Idea (no decidida, sin código): fusionar `sc3~` y `sc_code` de
 [gus74vv/sc3-tilde](../sc) en un solo objeto — un box que es editor y engine a
