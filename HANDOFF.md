@@ -84,7 +84,11 @@ buses, control, input, stopping, themes, call aid, snippets, files).
 Colapsa cada par editor+engine en un solo `scmax~`, outlets a 3
 (audio multichannelsignal / error / post), `index` internalizado y
 `examples/scmax-snippets.txt` copiado de `../sc`. `build.sh` instala
-el help en `Packages/scmax/help/`. Pendiente: probar el help en Max.
+el help en `Packages/scmax/help/`. **Verificado en Max** (26-dic-2026):
+click derecho → "Open scmax~ help" abre el help (tras el fix
+`help` → `webhelp`). Pendiente: pulida del help — a simple ojo hay
+cosas que no están del todo bien; revisar con detenimiento y corregir
+vía `tools/make_help.py`.
 
 ## Tests headless migrados (26-dic-2026)
 
