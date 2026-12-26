@@ -1166,10 +1166,10 @@ t = t.replace("const double a = x->blink_state.alpha(scmax_now_ms());",
 assert 'scmax_blink_alpha(x, scmax_now_ms())' in t, "flash paint not wired"
 
 t = t.replace("\tx->blinkduration = (long)sc_code::Blink::kDefaultDuration;",
-              "\tx->blinkduration = (long)sc_code::Blink::kDefaultDuration;\n"
-              "\tx->blinkmode = gensym(\"fade\"); /* @blinkmode: fade | flash */\n"
+              "\tx->blinkduration = 200; /* factory default (was the IDE's 500 fade) */\n"
+              "\tx->blinkmode = gensym(\"flash\"); /* @blinkmode: flash | fade */\n"
               "\tx->blinkrepeats = 2; /* @blinkrepeats: flashes in flash mode */", 1)
-assert 'x->blinkmode = gensym("fade")' in t, "blinkmode default not added"
+assert 'x->blinkmode = gensym("flash")' in t, "blinkmode default not added"
 
 t = t.replace('\tCLASS_ATTR_DEFAULT_SAVE_PAINT(c, "blinkcolor", 0, SC_THEME_ONEDARK_BLINK);',
               '\tCLASS_ATTR_DEFAULT_SAVE_PAINT(c, "blinkcolor", 0, SC_THEME_ONEDARK_BLINK);\n\n'
@@ -1180,6 +1180,14 @@ t = t.replace('\tCLASS_ATTR_DEFAULT_SAVE_PAINT(c, "blinkcolor", 0, SC_THEME_ONED
               '\tCLASS_ATTR_LONG(c, "blinkrepeats", 0, t_scmax, blinkrepeats);\n'
               '\tCLASS_ATTR_DEFAULT_SAVE(c, "blinkrepeats", 0, "2");', 1)
 assert 'CLASS_ATTR_ENUM(c, "blinkmode"' in t, "blinkmode registration not added"
+
+t = t.replace('\tCLASS_ATTR_DEFAULT_SAVE(c, "blinkduration", 0, "500");',
+              '\tCLASS_ATTR_DEFAULT_SAVE(c, "blinkduration", 0, "200");', 1)
+assert 'CLASS_ATTR_DEFAULT_SAVE(c, "blinkduration", 0, "200")' in t, "blinkduration default not changed"
+
+t = t.replace('\tCLASS_ATTR_DEFAULT_SAVE(c, "blinkmode", 0, "fade");',
+              '\tCLASS_ATTR_DEFAULT_SAVE(c, "blinkmode", 0, "flash");', 1)
+assert 'CLASS_ATTR_DEFAULT_SAVE(c, "blinkmode", 0, "flash")' in t, "blinkmode attr default not changed"
 
 # Safety: no outlet references should remain.
 assert "out_eval" not in t, "out_eval left in generated file"

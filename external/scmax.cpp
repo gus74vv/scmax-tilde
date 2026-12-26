@@ -2780,14 +2780,14 @@ C74_EXPORT void ext_main(void *r) {
 
 	CLASS_ATTR_LONG(c, "blinkduration", 0, t_scmax, blinkduration);
 	CLASS_ATTR_ACCESSORS(c, "blinkduration", NULL, (method)scmax_set_blinkduration);
-	CLASS_ATTR_DEFAULT_SAVE(c, "blinkduration", 0, "500");
+	CLASS_ATTR_DEFAULT_SAVE(c, "blinkduration", 0, "200");
 
 	CLASS_ATTR_RGBA(c, "blinkcolor", 0, t_scmax, blinkcolor);
 	CLASS_ATTR_DEFAULT_SAVE_PAINT(c, "blinkcolor", 0, SC_THEME_ONEDARK_BLINK);
 
 	/* --- @blinkmode: fade (default) or flash (scnvim-style double blink) --- */
 	CLASS_ATTR_SYM(c, "blinkmode", 0, t_scmax, blinkmode);
-	CLASS_ATTR_DEFAULT_SAVE(c, "blinkmode", 0, "fade");
+	CLASS_ATTR_DEFAULT_SAVE(c, "blinkmode", 0, "flash");
 	CLASS_ATTR_ENUM(c, "blinkmode", 0, "fade flash");
 	CLASS_ATTR_LONG(c, "blinkrepeats", 0, t_scmax, blinkrepeats);
 	CLASS_ATTR_DEFAULT_SAVE(c, "blinkrepeats", 0, "2");
@@ -2973,8 +2973,8 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv) {
 	x->wrap = 1;
 	x->text_cols = 0;
 	x->evalblink = 1;
-	x->blinkduration = (long)sc_code::Blink::kDefaultDuration;
-	x->blinkmode = gensym("fade"); /* @blinkmode: fade | flash */
+	x->blinkduration = 200; /* factory default (was the IDE's 500 fade) */
+	x->blinkmode = gensym("flash"); /* @blinkmode: flash | fade */
 	x->blinkrepeats = 2; /* @blinkrepeats: flashes in flash mode */
 	x->blink_clock = clock_new(x, (method)scmax_blink_tick);
 	/* `object_alloc` returns zeroed memory and the C++ members (wrap vectors,

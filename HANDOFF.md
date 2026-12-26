@@ -84,7 +84,9 @@ outlets) — **aceptado**. Verificado en Max con `tests/cleanup.maxpat`
 
 `@blinkmode flash` + `@blinkrepeats` (default 2): parpadeo binario
 estilo scnvim (destellos de `duration/repeats` ms separados por
-`duration`); `@blinkmode fade` es el default (InCubic). Solo parches
+`duration`). Default al crear: `flash` + `@blinkduration 200`
+(antes fade/500); `@blinkmode fade` queda como alternativa (InCubic).
+Solo parches
 en `tools/gen_scmax.py`; `Blink` de `../sc` intacto.
 
 ## Temas del IDE + fuentes del sistema (26-dic-2026, verificado en Max)
