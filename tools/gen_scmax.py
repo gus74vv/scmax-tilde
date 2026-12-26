@@ -33,6 +33,66 @@ engine = engine.replace("SC3_TILDE_VERSION", "SCMAX_VERSION")
 engine = engine.replace("sc3~", "scmax~")
 engine = engine.replace("((t_pxobject *)x)", "((t_pxjbox *)x)")
 
+# --- verbosity ---------------------------------------------------------
+# report_status is a diagnostic dump: by default only a compact one-liner
+# (state/sr/port + errors); @verbose 1 restores the full dump. Boot-ready
+# and `info`/`bang` all go through it, so the gate covers every call site.
+engine = engine.replace(
+    '\tscmax_post(x, "scmax~ v%s engine=%s sr=%.0f blockLen=%ld maxvec=%ld units=%ld "',
+    '\tif (!x->verbose) {\n'
+    '\t\tscmax_post(x, "scmax~ v%s engine=%s sr=%.0f port=%d%s", SCMAX_VERSION, stateName,\n'
+    '\t\t           st.sampleRate, st.port, st.selfContained ? " (bundled)" : "");\n'
+    '\t\tif (!st.error.empty())\n'
+    '\t\t\tscmax_post(x, "  error: %s", st.error.c_str());\n'
+    '\t\tif (!st.versionNote.empty())\n'
+    '\t\t\tscmax_post(x, "  warning: %s", st.versionNote.c_str());\n'
+    '\t\treturn;\n'
+    '\t}\n'
+    '\tscmax_post(x, "scmax~ v%s engine=%s sr=%.0f blockLen=%ld maxvec=%ld units=%ld "', 1)
+# Boot chatter from sclang (class-library compile, plugin scan, MIDI
+# enumeration, SC3OPT option echoes) is noise in the Max console; it still
+# goes to the `post`/`error` outlets. Only the mirror is filtered.
+engine = engine.replace(
+    'static void scmax_console_mirror(const std::string &text, bool is_error)',
+    'static bool scmax_is_boot_noise(const std::string &line)\n'
+    '{\n'
+    '\tstatic const char *const prefixes[] = {\n'
+    '\t\t"Compiling directory", "compiling class library", "SC3OPT ",\n'
+    '\t\t"numentries =", "method table size", "Number of Symbols", "Byte Code Size",\n'
+    '\t\t"setting clientID", "MIDI Sources:", "MIDI Destinations:",\n'
+    '\t\t"*** Welcome to SuperCollider", "compile done", "Class tree inited",\n'
+    '\t\t"Loading Macro Expander", "Macro Expander Commands LOADED",\n'
+    '\t\t"*****************************", "Safety(\'", "Initializing SurrealAlgorithms",\n'
+    '\t\t"Surreal Number", "Butz.curr is", "VSTPlugin ",\n'
+    '\t};\n'
+    '\tfor (const char *p : prefixes)\n'
+    '\t\tif (line.rfind(p, 0) == 0)\n'
+    '\t\t\treturn true;\n'
+    '\tif (line.find("MIDIEndPoint(") != std::string::npos)\n'
+    '\t\treturn true; /* indented MIDI enumeration */\n'
+    '\tif (line.rfind("Found ", 0) == 0 &&\n'
+    '\t    (line.find("plugins") != std::string::npos || line.find("primitives.") != std::string::npos))\n'
+    '\t\treturn true;\n'
+    '\tif (line.find("method selectors,") != std::string::npos)\n'
+    '\t\treturn true;\n'
+    '\tif (line.rfind("compiled ", 0) == 0 && line.find(" files in ") != std::string::npos)\n'
+    '\t\treturn true;\n'
+    '\treturn false;\n'
+    '}\n'
+    '\n'
+    'static void scmax_console_mirror(const std::string &text, bool is_error)', 1)
+engine = engine.replace(
+    '\t\tif (is_error)\n'
+    '\t\t\terror("%s", line.c_str());\n'
+    '\t\telse\n'
+    '\t\t\tpost("%s", line.c_str());',
+    '\t\tif (!is_error && scmax_is_boot_noise(line))\n'
+    '\t\t\tcontinue; /* boot chatter: the outlets still get it */\n'
+    '\t\tif (is_error)\n'
+    '\t\t\terror("%s", line.c_str());\n'
+    '\t\telse\n'
+    '\t\t\tpost("%s", line.c_str());', 1)
+
 # --- editor part -------------------------------------------------------------
 t = editor
 
@@ -118,6 +178,7 @@ engine_fields = """
 	std::atomic<int> opened;
 	int boot_seen;
 	int console_on;
+	int verbose;         /* @verbose: full diagnostic dumps (report_status) */
 	long ins;
 	int created;
 	int input_claimed;
@@ -176,6 +237,7 @@ t = t.replace("\tjbox_initclass(c, 0);",
               '\tclass_addattr(c, attr_offset_new("port", USESYM(long), 0, (method)0L, (method)scmax_port_set, calcoffset(t_scmax, port)));\n'
               '\tclass_addattr(c, attr_offset_new("allowscversion", USESYM(long), 0, (method)0L, (method)0L, calcoffset(t_scmax, allowscversion)));\n'
               '\tclass_addattr(c, attr_offset_new("console", USESYM(long), 0, (method)0L, (method)scmax_console_set, calcoffset(t_scmax, console_on)));\n'
+              '\tclass_addattr(c, attr_offset_new("verbose", USESYM(long), 0, (method)0L, (method)0L, calcoffset(t_scmax, verbose)));\n'
               '\tclass_addmethod(c, (method)scmax_bang, "bang", 0);\n'
               '\tclass_addmethod(c, (method)scmax_info, "info", 0);\n'
               '\tclass_addmethod(c, (method)scmax_debug, "debug", A_LONG, 0);\n'
@@ -252,6 +314,7 @@ t = t.replace("""	jbox_new((t_jbox *)x, flags, argc, argv);
 	x->input_claimed = 0;
 	x->input_warned = 0;
 	x->console_on = 1;
+	x->verbose = 0;
 	gConsoleInstances++;
 	for (long i = 0; i < 16; ++i)
 		x->input_conn[i] = -1;
