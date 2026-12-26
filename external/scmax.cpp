@@ -2131,7 +2131,10 @@ static const scmax_font_entry kScmaxFonts[] = {
 	{"couriernew", "Courier New"},
 	{"jetbrainsmono", "JetBrains Mono"},
 	{"hack", "Hack"},
-	{"sourcecodepro", "Source Code Pro"},
+	{"consolas", "Consolas"},
+	{"spacemono", "Space Mono"},
+	{"ptmono", "PT Mono"},
+	{"andalemono", "Andale Mono"},
 };
 static bool scmax_font_ci_eq(const char *a, const char *b) {
 	if (!a || !b) return false;

@@ -706,7 +706,10 @@ static const scmax_font_entry kScmaxFonts[] = {
 \t{"couriernew", "Courier New"},
 \t{"jetbrainsmono", "JetBrains Mono"},
 \t{"hack", "Hack"},
-\t{"sourcecodepro", "Source Code Pro"},
+\t{"consolas", "Consolas"},
+\t{"spacemono", "Space Mono"},
+\t{"ptmono", "PT Mono"},
+\t{"andalemono", "Andale Mono"},
 };
 static bool scmax_font_ci_eq(const char *a, const char *b) {
 \tif (!a || !b) return false;
