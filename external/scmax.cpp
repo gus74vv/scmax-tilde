@@ -2649,7 +2649,9 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv) {
 	}
 	x->nchan = std::max<long>(1, std::min<long>(x->nchan, 16));
 	x->busoff = std::max<long>(0, x->busoff);
-	object_post((t_object *)x, "scmax~: nchan=%ld bus=%ld", x->nchan, x->busoff);
+	/* NOTE: the nchan/bus post goes AFTER jbox_new (below): posting before
+	 * jbox_new makes Max register the object in "nobox" and then warn
+	 * "already registered in box, cannot reregister in nobox". */
 	x->port = 0;
 	x->allowscversion = 0;
 	x->cur.pos = 0;
@@ -2671,6 +2673,7 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv) {
 	jbox_new((t_jbox *)x, flags, argc, argv);
 	x->j_box.z_box.b_firstin = (t_object *)x;
 	dsp_setupjbox((t_pxjbox *)x, x->ins);
+	object_post((t_object *)x, "scmax~: nchan=%ld bus=%ld", x->nchan, x->busoff);
 
 	/* Outlets in sc3~ order: post, error, then audio descending. */
 	x->out_post = outlet_new((t_object *)x, NULL);
