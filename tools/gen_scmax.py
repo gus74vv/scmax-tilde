@@ -586,21 +586,28 @@ assert "if (x->created) jbox_redraw" in t, "redraw guard not applied"
 t = t.replace('long titlebar;              /* 1 = top strip with "sclang" (default 1) */',
               'long titlebar;              /* 1 = top strip with "sclang" (default 1) */\n\tlong autostart;             /* 1 = open the engine automatically after creation (default 0) */', 1)
 t = t.replace('\tt_clock *autowrite_clock;   /* debounce del autowrite */',
-              '\tt_clock *autowrite_clock;   /* debounce del autowrite */\n\tt_clock *autostart_clock;   /* deferred @autostart open */', 1)
+              '\tt_clock *autowrite_clock;   /* debounce del autowrite */\n\tt_clock *autostart_clock;   /* deferred @autostart open */\n\tt_clock *strip_clock;       /* 1 Hz title bar server strip refresh */', 1)
 t = t.replace('static void scmax_bang(t_scmax *x)', """static void scmax_autostart_tick(t_scmax *x)
 {
 \tif (x->autostart && !x->opened)
 \t\tscmax_open(x);
 }
 
+/* 1 Hz: repaint so the title bar strip shows live World counters. */
+static void scmax_strip_tick(t_scmax *x)
+{
+\tclock_fdelay(x->strip_clock, 1000.);
+\tif (x->titlebar && x->created) jbox_redraw((t_jbox *)x);
+}
+
 static void scmax_bang(t_scmax *x)""", 1)
 t = t.replace('\tx->pump_clock = clock_new(x, (method)scmax_pump_tick);',
-              '\tx->pump_clock = clock_new(x, (method)scmax_pump_tick);\n\tx->autostart_clock = clock_new(x, (method)scmax_autostart_tick);', 1)
+              '\tx->pump_clock = clock_new(x, (method)scmax_pump_tick);\n\tx->autostart_clock = clock_new(x, (method)scmax_autostart_tick);\n\tx->strip_clock = clock_new(x, (method)scmax_strip_tick);', 1)
 t = t.replace('\tx->titlebar = 1;', '\tx->titlebar = 1;\n\tx->autostart = 0;', 1)
 t = t.replace('\tjbox_ready((t_jbox *)x);\n\tx->created = 1;',
-              '\tjbox_ready((t_jbox *)x);\n\tx->created = 1;\n\tif (x->autostart) clock_delay(x->autostart_clock, 200);', 1)
+              '\tjbox_ready((t_jbox *)x);\n\tx->created = 1;\n\tif (x->autostart) clock_delay(x->autostart_clock, 200);\n\tclock_delay(x->strip_clock, 1000.);', 1)
 t = t.replace('if (x->pump_clock) { object_free(x->pump_clock); x->pump_clock = NULL; }',
-              'if (x->pump_clock) { object_free(x->pump_clock); x->pump_clock = NULL; }\n\tif (x->autostart_clock) { object_free(x->autostart_clock); x->autostart_clock = NULL; }', 1)
+              'if (x->pump_clock) { object_free(x->pump_clock); x->pump_clock = NULL; }\n\tif (x->autostart_clock) { object_free(x->autostart_clock); x->autostart_clock = NULL; }\n\tif (x->strip_clock) { object_free(x->strip_clock); x->strip_clock = NULL; }', 1)
 t = t.replace('\tCLASS_ATTR_LONG(c, "titlebar", 0, t_scmax, titlebar);',
               '\tCLASS_ATTR_LONG(c, "titlebar", 0, t_scmax, titlebar);\n\tCLASS_ATTR_LONG(c, "autostart", 0, t_scmax, autostart);\n\tCLASS_ATTR_DEFAULT_SAVE(c, "autostart", 0, "0");', 1)
 assert 'scmax_autostart_tick' in t and 'CLASS_ATTR_DEFAULT_SAVE(c, "autostart"' in t
@@ -621,6 +628,51 @@ t = t.replace("""\t\tjgraphics_move_to(g, tx, x->ascent + 1.);
 \t\t\tjgraphics_rectangle(g, dx, dy, dot, dot);
 \t\t\tjgraphics_set_source_rgba(g, ready ? 0.35 : 0.9, ready ? 0.8 : 0.25, ready ? 0.35 : 0.2, 1.);
 \t\t\tjgraphics_fill(g);
+\t\t}
+\t\t/* Server strip: live World counters from Sc3EngineStatus, refreshed by
+\t\t * scmax_strip_tick (1 Hz). Centered between the dot and "SCLang";
+\t\t * segments drop from the right when the box is too narrow. */
+\t\t{
+\t\t\tconst Sc3EngineStatus st = Sc3Engine::instance().status();
+\t\t\tstd::vector<std::string> parts;
+\t\t\tif (st.ready) {
+\t\t\t\tparts.push_back("units " + std::to_string(st.numUnits));
+\t\t\t\tparts.push_back("graphs " + std::to_string(st.numGraphs));
+\t\t\t\tparts.push_back("groups " + std::to_string(st.numGroups));
+\t\t\t\tparts.push_back("defs " + std::to_string(st.numSynthDefs));
+\t\t\t\tchar cpu[32];
+\t\t\t\tstd::snprintf(cpu, sizeof(cpu), "cpu %.0f%%/%.0f%%", st.avgCPU, st.peakCPU);
+\t\t\t\tparts.push_back(cpu);
+\t\t\t\tif (st.sampleRate > 0.) {
+\t\t\t\t\tchar sr[16];
+\t\t\t\t\tstd::snprintf(sr, sizeof(sr), "%.1fk", st.sampleRate / 1000.);
+\t\t\t\t\tparts.push_back(sr);
+\t\t\t\t}
+\t\t\t} else {
+\t\t\t\tparts.push_back(st.failed ? "failed" : (st.booting ? "booting" : "server off"));
+\t\t\t}
+\t\t\tconst double left = PAD_X + 2. + 10. + 8.;
+\t\t\tconst double right = tx - 8.;
+\t\t\tif (right > left) {
+\t\t\t\tstd::string label;
+\t\t\t\tfor (size_t n = parts.size(); n > 0; --n) {
+\t\t\t\t\tlabel.clear();
+\t\t\t\t\tfor (size_t i = 0; i < n; ++i) {
+\t\t\t\t\t\tif (i) label += " · ";
+\t\t\t\t\t\tlabel += parts[i];
+\t\t\t\t\t}
+\t\t\t\t\tdouble lw = 0., lh = 0.;
+\t\t\t\t\tjgraphics_text_measure(g, label.c_str(), &lw, &lh);
+\t\t\t\t\tif (left + lw <= right) break;
+\t\t\t\t}
+\t\t\t\tif (!label.empty()) {
+\t\t\t\t\tdouble lw = 0., lh = 0.;
+\t\t\t\t\tjgraphics_text_measure(g, label.c_str(), &lw, &lh);
+\t\t\t\t\tjgraphics_set_source_rgba(g, x->textcolor.red, x->textcolor.green, x->textcolor.blue, 0.55);
+\t\t\t\t\tjgraphics_move_to(g, (left + right - lw) * 0.5, x->ascent + 1.);
+\t\t\t\t\tjgraphics_show_text(g, label.c_str());
+\t\t\t\t}
+\t\t\t}
 \t\t}""", 1)
 t = t.replace("""\t/* Click on the title bar: it does not move the caret (it is a strip, not
 \t * text). */

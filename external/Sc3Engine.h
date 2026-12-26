@@ -114,6 +114,11 @@ struct Sc3EngineStatus {
 	long worldSndBufs = 0;
 	long worldRGens = 0;
 	long numUnits = 0;
+	long numGraphs = 0;     // live graphs (World counters, same source as /status.reply)
+	long numGroups = 0;     // live groups
+	long numSynthDefs = 0;  // entries in HiddenWorld::mGraphDefLib
+	double avgCPU = 0.0;    // % of the block budget spent in World_Run (EMA)
+	double peakCPU = 0.0;   // % with slow decay (see advanceLocked)
 
 	std::string scVersion;       // version of the SC installation in use
 	bool selfContained = false;  // the library/UGens come from inside the .mxo

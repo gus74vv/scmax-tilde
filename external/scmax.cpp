@@ -223,6 +223,7 @@ typedef struct _sc_code {
 	double gutter_w;            /* gutter width in px, recomputed by paint */
 	t_clock *autowrite_clock;   /* debounce del autowrite */
 	t_clock *autostart_clock;   /* deferred @autostart open */
+	t_clock *strip_clock;       /* 1 Hz title bar server strip refresh */
 
 	/* --- S5c: title bar and bracket matching ------------------------------ */
 	long titlebar;              /* 1 = top strip with "sclang" (default 1) */
@@ -821,6 +822,13 @@ static void scmax_autostart_tick(t_scmax *x)
 {
 	if (x->autostart && !x->opened)
 		scmax_open(x);
+}
+
+/* 1 Hz: repaint so the title bar strip shows live World counters. */
+static void scmax_strip_tick(t_scmax *x)
+{
+	clock_fdelay(x->strip_clock, 1000.);
+	if (x->titlebar && x->created) jbox_redraw((t_jbox *)x);
 }
 
 static void scmax_bang(t_scmax *x)
@@ -2834,6 +2842,7 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv) {
 	x->stop_clock = clock_new(x, (method)scmax_finish_stop);
 	x->pump_clock = clock_new(x, (method)scmax_pump_tick);
 	x->autostart_clock = clock_new(x, (method)scmax_autostart_tick);
+	x->strip_clock = clock_new(x, (method)scmax_strip_tick);
 	x->pump_running = 0;
 	/* SPIKE: min size 320x120 decided, not yet enforced (no jbox min-size API). */
 
@@ -2920,6 +2929,7 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv) {
 	jbox_ready((t_jbox *)x);
 	x->created = 1;
 	if (x->autostart) clock_delay(x->autostart_clock, 200);
+	clock_delay(x->strip_clock, 1000.);
 	return x;
 }
 
@@ -2928,6 +2938,7 @@ static void scmax_free(t_scmax *x) {
 	scmax_pump_stop(x);
 	if (x->pump_clock) { object_free(x->pump_clock); x->pump_clock = NULL; }
 	if (x->autostart_clock) { object_free(x->autostart_clock); x->autostart_clock = NULL; }
+	if (x->strip_clock) { object_free(x->strip_clock); x->strip_clock = NULL; }
 	if (x->clock) { clock_unset(x->clock); object_free(x->clock); x->clock = NULL; }
 	if (x->stop_clock) { clock_unset(x->stop_clock); object_free(x->stop_clock); x->stop_clock = NULL; }
 	if (x->input_claimed) { Sc3Engine::instance().releaseInput(x); x->input_claimed = 0; }
@@ -3551,6 +3562,51 @@ static void scmax_paint(t_scmax *x, t_object *view) {
 			jgraphics_rectangle(g, dx, dy, dot, dot);
 			jgraphics_set_source_rgba(g, ready ? 0.35 : 0.9, ready ? 0.8 : 0.25, ready ? 0.35 : 0.2, 1.);
 			jgraphics_fill(g);
+		}
+		/* Server strip: live World counters from Sc3EngineStatus, refreshed by
+		 * scmax_strip_tick (1 Hz). Centered between the dot and "SCLang";
+		 * segments drop from the right when the box is too narrow. */
+		{
+			const Sc3EngineStatus st = Sc3Engine::instance().status();
+			std::vector<std::string> parts;
+			if (st.ready) {
+				parts.push_back("units " + std::to_string(st.numUnits));
+				parts.push_back("graphs " + std::to_string(st.numGraphs));
+				parts.push_back("groups " + std::to_string(st.numGroups));
+				parts.push_back("defs " + std::to_string(st.numSynthDefs));
+				char cpu[32];
+				std::snprintf(cpu, sizeof(cpu), "cpu %.0f%%/%.0f%%", st.avgCPU, st.peakCPU);
+				parts.push_back(cpu);
+				if (st.sampleRate > 0.) {
+					char sr[16];
+					std::snprintf(sr, sizeof(sr), "%.1fk", st.sampleRate / 1000.);
+					parts.push_back(sr);
+				}
+			} else {
+				parts.push_back(st.failed ? "failed" : (st.booting ? "booting" : "server off"));
+			}
+			const double left = PAD_X + 2. + 10. + 8.;
+			const double right = tx - 8.;
+			if (right > left) {
+				std::string label;
+				for (size_t n = parts.size(); n > 0; --n) {
+					label.clear();
+					for (size_t i = 0; i < n; ++i) {
+						if (i) label += " · ";
+						label += parts[i];
+					}
+					double lw = 0., lh = 0.;
+					jgraphics_text_measure(g, label.c_str(), &lw, &lh);
+					if (left + lw <= right) break;
+				}
+				if (!label.empty()) {
+					double lw = 0., lh = 0.;
+					jgraphics_text_measure(g, label.c_str(), &lw, &lh);
+					jgraphics_set_source_rgba(g, x->textcolor.red, x->textcolor.green, x->textcolor.blue, 0.55);
+					jgraphics_move_to(g, (left + right - lw) * 0.5, x->ascent + 1.);
+					jgraphics_show_text(g, label.c_str());
+				}
+			}
 		}
 		jgraphics_set_source_rgba(g, x->textcolor.red, x->textcolor.green, x->textcolor.blue, 0.12);
 		jgraphics_rectangle(g, 0., x->title_h - 1., rect.width, 1.);

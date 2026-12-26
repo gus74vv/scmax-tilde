@@ -45,6 +45,7 @@
 #include "SC_WorldOptions.h"
 #include "scsynthsend.h" // small_scpacket (the /status.reply we write ourselves)
 #include "SC_Graph.h"           // Unit::mParent is a Graph*
+#include "SC_HiddenWorld.h"      // HiddenWorld::mGraphDefLib (numSynthDefs)
 #include "SC_InterfaceTable.h" // fDoneAction (plugins call through it)
 #include "SC_Node.h"            // Node, Node_Delete, NodeCalcFunc
 #include "SC_Prototypes.h"      // World_GetNode, Node_Delete, Graph_Calc
@@ -424,9 +425,9 @@ static int stripStatus(const char *data, int size, std::vector<char> &out)
 
 // ",iiiiiffdd" (9 args), same order as scsynth: audio-active, units, graphs,
 // groups, synthdefs, avgCPU, peakCPU, sampleRate, actualSampleRate.
-// CPU meters are 0 (there is no driver to measure); the sr and the counts are the
-// World's. numSynthDefs stays 0: the table lives in HiddenWorld (mGraphDefLib),
-// which this TU does not include.
+// CPU meters are 0 here (no driver to measure); the real render CPU is timed in
+// advanceLocked and exposed via Sc3EngineStatus::avgCPU/peakCPU. numSynthDefs
+// stays 0 in this reply; Sc3EngineStatus::numSynthDefs reads mGraphDefLib.
 static void sendStatusReply(int sock, const struct sockaddr_in &peer, World *w)
 {
 	if (sock < 0 || !w)
@@ -586,6 +587,13 @@ struct Sc3Engine::Impl {
 	bool langBooted = false;
 	std::atomic<long> bootMs {0};
 	std::atomic<long> units {0};
+	// Live World counters + render CPU (scmax~ title bar strip). Updated in
+	// advanceLocked, the single render path; read by status().
+	std::atomic<long> graphs {0};
+	std::atomic<long> groups {0};
+	std::atomic<long> synthdefs {0};
+	std::atomic<double> cpuAvg {0.0};
+	std::atomic<double> cpuPeak {0.0};
 	// 3.3: World time accounting. Updated on every advance (audio or pump) so
 	// that, when the DSP is switched off, the pump knows how far behind it is and
 	// does not jump.
@@ -922,11 +930,28 @@ struct Sc3Engine::Impl {
 		const int32 bc = (int32)w->mBufCounter;
 		if (feedInput)
 			feedInputLocked(w, bc); // 3.8: input buses ready for In/SoundIn
+		/* Render CPU: time World_Run against the block budget (mBufLength frames
+		 * at mSampleRate). avg is an EMA (alpha 0.05); peak holds with a slow
+		 * decay (0.9999/block, ~93% retained per second at 64-frame blocks). */
+		const auto cpuT0 = std::chrono::steady_clock::now();
 		World_Run(w);
+		const auto cpuT1 = std::chrono::steady_clock::now();
+		if (w->mSampleRate > 0.0 && w->mBufLength > 0) {
+			const double blockUs = (double)w->mBufLength / w->mSampleRate * 1e6;
+			const double runUs = std::chrono::duration<double, std::micro>(cpuT1 - cpuT0).count();
+			const double inst = runUs / blockUs * 100.0;
+			const double avg = cpuAvg.load(std::memory_order_relaxed);
+			cpuAvg.store(avg + (inst - avg) * 0.05, std::memory_order_relaxed);
+			const double peak = cpuPeak.load(std::memory_order_relaxed);
+			cpuPeak.store(std::max(inst, peak * 0.9999), std::memory_order_relaxed);
+		}
 		repairRevived(w); // undo the Graph_FirstCalc resurrection
 		copyToHistory(w, bc); // no-op during boot (empty hist)
 		w->mBufCounter++;
 		units.store(w->mNumUnits);
+		graphs.store(w->mNumGraphs);
+		groups.store(w->mNumGroups);
+		synthdefs.store(w->hw && w->hw->mGraphDefLib ? w->hw->mGraphDefLib->NumItems() : 0);
 	}
 
 	// One boot block (worker): there ready is false and nobody else touches the World.
@@ -1687,6 +1712,11 @@ Sc3EngineStatus Sc3Engine::status() const
 	st.failed = (boot == kBootFailed);
 	st.bootMs = s.bootMs.load();
 	st.numUnits = s.units.load();
+	st.numGraphs = s.graphs.load();
+	st.numGroups = s.groups.load();
+	st.numSynthDefs = s.synthdefs.load();
+	st.avgCPU = s.cpuAvg.load(std::memory_order_relaxed);
+	st.peakCPU = s.cpuPeak.load(std::memory_order_relaxed);
 	st.serverRunning = st.serverRunning && st.ready;
 	st.busyMs = evalBusyMs();
 	st.stuck = evalStuck();

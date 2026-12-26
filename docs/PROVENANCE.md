@@ -45,3 +45,16 @@ del HANDOFF. Hasta entonces `build.sh` compila el binario pero no arma el
 editor cambien en `../sc`, ¿re-copia manual registrando el commit de origen
 acá, o se congela la versión del spike? Decidir antes de la primera
 re-copia.
+
+## Divergencias locales (branch `feat/server-strip`, 26-dic-2026)
+
+La copia local de `external/Sc3Engine.{h,cpp}` ya no es idéntica a `../sc`:
+
+- `Sc3EngineStatus` ganó `numGraphs`, `numGroups`, `numSynthDefs`,
+  `avgCPU`, `peakCPU` (title bar strip de `scmax~`).
+- `advanceLocked` (único path de render) temporiza `World_Run` y actualiza
+  los contadores del `World` + `HiddenWorld::mGraphDefLib->NumItems()`.
+- `external/sc.mk` suma `-I$(SC)/external_libraries/libsndfile` (lo exige
+  `SC_HiddenWorld.h`).
+
+Re-copiar desde `../sc` sin re-aplicar estos deltas pierde la mode-line.

@@ -49,6 +49,7 @@ SC_CXX_INCLUDES := \
     -I$(SC)/lang/LangSource \
     -I$(SC)/external_libraries/nova-tt \
     -I$(SC)/external_libraries/TLSF-2.4.6/src \
+    -I$(SC)/external_libraries/libsndfile \
     -isystem $(SC)/external_libraries/boost \
     -isystem $(SC)/external_libraries/boost_sync/include \
     -isystem $(SC)/external_libraries/yaml-cpp/include

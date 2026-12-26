@@ -99,9 +99,12 @@ raro en Max.) Solo nombres limpios, sin variantes “for Powerline”.
    - Resize, `panic` (`⌘.` / `⌘/`), `close`.
 3. **Inventario de mensajes** (conservar / internalizar / eliminar) antes de
    tocar más superficie: `index` ya quedó interno (eval directo); quedan
-   `snippets`, `theme`, etc. a revisar.
-4. **Fase posterior** (no ahora): title bar / mode-line con los 6 contadores
-   del server (`docs/SPIKE.md` § Limitaciones).
+   `snippets`, `theme`, etc. a revisar. [HECHO: `docs/MESSAGES.md`]
+4. **Title bar / mode-line** con los 6 contadores del server. [HECHO en
+   branch `feat/server-strip`: strip en la titlebar (dot + contadores
+   centrados + SCLang), refresh 1 Hz; `Sc3EngineStatus` local extendido
+   (divergencia registrada en `docs/PROVENANCE.md`). Falta verificar en
+   Max: valores reales, CPU, y que el strip no moleste al editar.]
 
 ## Reglas duras
 
