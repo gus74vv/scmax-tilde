@@ -27,10 +27,13 @@ subprocess.run([sys.executable, str(ROOT / "tools" / "gen_ide_themes.py")], chec
 editor = (SC / "sc_code" / "sc_code.cpp").read_text()
 engine_src = (SC / "sc3_tilde.cpp").read_text().splitlines(keepends=True)
 
-# --- engine section: lines 130..1409 (1-based), i.e. from the pump forward
-# declarations to just before sc3_new. Drop the `static t_class *sc3_class`
-# line: the editor part declares s_scmax_class.
-engine = "".join(engine_src[129:1409])
+# --- engine section: from the pump forward declarations (line 130,
+# 1-based) to just before sc3_new. The end is anchored on sc3_new, not a
+# fixed line number: insertions upstream in ../sc (e.g. e67ee56's help
+# lines) would otherwise truncate the last function of the section.
+_new_at = next(i for i, ln in enumerate(engine_src)
+               if ln.startswith("static void *sc3_new"))
+engine = "".join(engine_src[129:_new_at])
 engine = engine.replace("t_sc3", "t_scmax")
 engine = re.sub(r"\bsc3_", "scmax_", engine)
 engine = engine.replace("SC3_TILDE_VERSION", "SCMAX_VERSION")
@@ -253,12 +256,15 @@ t = t.replace("""\t/* The edit (if any) can touch lines from here on: the highli
 \t * and paint draws the text shifted. */
 \tconst int line_before = buf.line_of_offset(buf.has_selection() ? buf.selection_start() : buf.caret());""", 1)
 assert 'buf.has_selection() ? buf.selection_start() : buf.caret()' in t, 'line_before not updated'
-_old_tab = """\t\tif (x->readonly)
+# Idempotent: ../sc HEAD (feature/tab-reindent-selection) already carries
+# this handler verbatim, so only patch when the snapshot lacks it.
+if 'With a selection, Tab reindents the whole range' not in t:
+    _old_tab = """\t\tif (x->readonly)
 \t\t\treturn 1;
 \t\tif (shift) {
 \t\t\tbuf.outdent((int)x->tabwidth);"""
-assert t.count(_old_tab) == 1, 'K_TAB anchor not unique'
-t = t.replace(_old_tab, """\t\tif (x->readonly)
+    assert t.count(_old_tab) == 1, 'K_TAB anchor not unique'
+    t = t.replace(_old_tab, """\t\tif (x->readonly)
 \t\t\treturn 1;
 \t\t/* With a selection, Tab reindents the whole range from the syntax
 \t\t * (IDE `indent()` over startBlock..endBlock, one undo step) and

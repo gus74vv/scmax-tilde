@@ -9,6 +9,7 @@ este repo solo *lee* de ahí (fuentes en build-time y vendor SC).
   Splay with a lazy multichannel input expands past stereo").
 - Versiones de origen: `sc3~` **0.16.5**, `sc_code` **0.9.14**.
 - Fecha del snapshot: 25-dic-2026.
+- Actualización parcial (26-dic-2026): `phase1/compat/SCMaxCompat/SystemOverwrites/8_SC3Routing.sc` y `10_Sc3ThreadBus.sc` sincronizados verbatim con `../sc` @ **`e67ee56`** (`+ Synth` inyecta `\i_out`/`\out` desde `SC3ThreadBus.defaultBus` cuando los args no traen bus). El resto del snapshot sigue en `ee05295`.
 
 ## Copiado verbatim
 

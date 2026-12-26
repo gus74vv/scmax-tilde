@@ -958,6 +958,8 @@ static void scmax_send(t_scmax *x, t_symbol *s, long argc, t_atom *argv)
      Out.ar(~sc3out, sig)        — route to THIS scmax~'s buses
      Ndef(...).play              — .play takes ~sc3out (SCMaxCompat module)
      { ... }.play                — same default for Function:play (outbus)
+     Synth(...)                  — no \out/\i_out in the args takes ~sc3out
+                                    (SCMaxCompat/8_SC3Routing.sc, + Synth)
    Note: it is sclang's topEnvironment, so it holds for the synchronous eval. A
    `.play` deferred from a Routine, a Task or `Tdef(...).play` snapshots ~sc3out when
    `.play` is called (SCMaxCompat/10_Sc3ThreadBus.sc), so it keeps THIS instance's
@@ -1639,6 +1641,7 @@ static long scmax_scan_attr(long argc, t_atom *argv, const char *want, long dflt
 	}
 	return found;
 }
+
 
 
 /**********************************************************************/

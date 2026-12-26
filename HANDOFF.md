@@ -68,6 +68,21 @@ Portado de `../sc` rama `feature/tab-reindent-selection` (`4afb00d` +
 ⇧Tab outdenta, selección preservada. (En `../sc` queda pendiente
 mergear esa rama a main — fuera de este repo.)
 
+## Bare `Synth` toma el bus de la instancia (26-dic-2026, `e67ee56` integrado)
+
+Portado de `../sc` @ `e67ee56` (rama `feature/tab-reindent-selection`):
+`+ Synth` en `8_SC3Routing.sc` inyecta `\i_out`/`\out` desde
+`SC3ThreadBus.defaultBus` cuando los args no traen bus (cubre `*new`,
+`*newPaused`, `*replace`, `*grain` y los `*Msg`; un `\out` explícito
+gana). Copia verbatim de `8_SC3Routing.sc` + `10_Sc3ThreadBus.sc` (solo
+comentario) a `phase1/compat/SCMaxCompat/`. `tools/gen_scmax.py`: patch de
+Tab hecho idempotente (el HEAD de `../sc` ya trae el handler) y el corte
+del engine anclado en `sc3_new` (el slice fijo `129:1409` truncaba
+`scmax_scan_attr` tras las 2 líneas de help nuevas). Binario suelto OK,
+bundle instalado (`Packages/scmax`) y gate verde. **Pendiente probar en
+Max**: `Synth` sin `\out` dentro de un `Routine` en una instancia con
+bus 2 suena en 2, no en 0.
+
 ## Decisión implementada y verificada (26-dic-2026)
 
 **Outlet único `multichannelsignal` en `scmax~`** (rama
