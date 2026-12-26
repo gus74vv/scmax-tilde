@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Generates tests/cleanup.maxpat: manual test patch for the post-merge
-# cleanup (commit 903e32f) + nchan/bus persistence (202192d).
+# cleanup (commit 903e32f) + nchan/bus persistence (202192d) +
+# single multichannelsignal outlet (feat/multichannelsignal-outlet).
 #
 #   python3 tests/make_cleanup_patch.py
 #
@@ -44,8 +45,8 @@ def scmax(bid, rect, text, nchan, bus):
         "",
         rect,
         1,
-        4,
-        ["signal", "signal", "", ""],
+        3,
+        ["multichannelsignal", "", ""],
         {
             "nchan": nchan,
             "bus": bus,
@@ -111,7 +112,8 @@ obj(
     "  3. send 2.postln  -> console shows 2 (no setup, raw eval)\n"
     "  4. set t freq 220 -> pitch drops, no error\n"
     "  5. index  -> no-op: the message was internalized (no crash, no dump)\n"
-    "  6. info (A) / info (B) -> status dumps; B shows bus=2\n"
+    "  6. info (A) / info (B) -> status dumps; B shows bus=2; A shows\n"
+    "     dsp64 numouts=2 (the single multichannelsignal outlet expanded)\n"
     "  7. panic -> silence\n"
     "\n"
     "Editor: click inside A and press Cmd-Return -> the 440 Hz tone plays.\n"
@@ -142,14 +144,13 @@ for src in ("obj-2", "obj-4", "obj-5", "obj-6", "obj-7", "obj-8", "obj-9", "obj-
 # B: open, info
 connect("obj-3", 0, "obj-b")
 connect("obj-10", 0, "obj-b")
-# A audio ch0/ch1 -> dac~, post (3) / error (2)
+# A: one multichannelsignal outlet (0) -> dac~; post (2) / error (1)
 connect("obj-a", 0, "obj-12", 0)
-connect("obj-a", 1, "obj-12", 1)
-connect("obj-a", 3, "obj-13")
-connect("obj-a", 2, "obj-14")
-# B post (3) / error (2)
-connect("obj-b", 3, "obj-15")
-connect("obj-b", 2, "obj-16")
+connect("obj-a", 2, "obj-13")
+connect("obj-a", 1, "obj-14")
+# B post (2) / error (1)
+connect("obj-b", 2, "obj-15")
+connect("obj-b", 1, "obj-16")
 
 patch = {
     "patcher": {

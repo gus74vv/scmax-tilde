@@ -32,10 +32,9 @@
      "maxclass": "scmax~",
      "text": "",
      "numinlets": 1,
-     "numoutlets": 4,
+     "numoutlets": 3,
      "outlettype": [
-      "signal",
-      "signal",
+      "multichannelsignal",
       "",
       ""
      ],
@@ -60,10 +59,9 @@
      "maxclass": "scmax~",
      "text": "",
      "numinlets": 1,
-     "numoutlets": 4,
+     "numoutlets": 3,
      "outlettype": [
-      "signal",
-      "signal",
+      "multichannelsignal",
       "",
       ""
      ],
@@ -364,7 +362,7 @@
     "box": {
      "id": "obj-17",
      "maxclass": "comment",
-     "text": "CLEANUP TEST (903e32f) + nchan/bus persistence (202192d)\n\nOn open (loadbang) both instances open. Console must show:\n  scmax~: nchan=2 bus=0   (A)\n  scmax~: nchan=2 bus=2   (B)\n\nThen click, in order:\n  1. evalfile  -> defines synth t and plays it (setup + fade-in)\n  2. eval 1.postln  -> console shows 1\n  3. send 2.postln  -> console shows 2 (no setup, raw eval)\n  4. set t freq 220 -> pitch drops, no error\n  5. index  -> no-op: the message was internalized (no crash, no dump)\n  6. info (A) / info (B) -> status dumps; B shows bus=2\n  7. panic -> silence\n\nEditor: click inside A and press Cmd-Return -> the 440 Hz tone plays.\nIndex auto-generation: delete the generated index file (info shows its\npath) and create a new instance -> it regenerates without any message.\n\nPersistence: save this patch, close it, reopen -> the two posts at\nopen must still be bus=0 and bus=2 (regression of 202192d).",
+     "text": "CLEANUP TEST (903e32f) + nchan/bus persistence (202192d)\n\nOn open (loadbang) both instances open. Console must show:\n  scmax~: nchan=2 bus=0   (A)\n  scmax~: nchan=2 bus=2   (B)\n\nThen click, in order:\n  1. evalfile  -> defines synth t and plays it (setup + fade-in)\n  2. eval 1.postln  -> console shows 1\n  3. send 2.postln  -> console shows 2 (no setup, raw eval)\n  4. set t freq 220 -> pitch drops, no error\n  5. index  -> no-op: the message was internalized (no crash, no dump)\n  6. info (A) / info (B) -> status dumps; B shows bus=2; A shows\n     dsp64 numouts=2 (the single multichannelsignal outlet expanded)\n  7. panic -> silence\n\nEditor: click inside A and press Cmd-Return -> the 440 Hz tone plays.\nIndex auto-generation: delete the generated index file (info shows its\npath) and create a new instance -> it regenerates without any message.\n\nPersistence: save this patch, close it, reopen -> the two posts at\nopen must still be bus=0 and bus=2 (regression of 202192d).",
      "numinlets": 1,
      "numoutlets": 0,
      "outlettype": [],
@@ -538,19 +536,7 @@
     "patchline": {
      "source": [
       "obj-a",
-      1
-     ],
-     "destination": [
-      "obj-12",
-      1
-     ]
-    }
-   },
-   {
-    "patchline": {
-     "source": [
-      "obj-a",
-      3
+      2
      ],
      "destination": [
       "obj-13",
@@ -562,7 +548,7 @@
     "patchline": {
      "source": [
       "obj-a",
-      2
+      1
      ],
      "destination": [
       "obj-14",
@@ -574,7 +560,7 @@
     "patchline": {
      "source": [
       "obj-b",
-      3
+      2
      ],
      "destination": [
       "obj-15",
@@ -586,7 +572,7 @@
     "patchline": {
      "source": [
       "obj-b",
-      2
+      1
      ],
      "destination": [
       "obj-16",

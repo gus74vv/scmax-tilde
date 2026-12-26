@@ -176,6 +176,57 @@ marker = "static t_class *s_scmax_class = NULL;"
 assert marker in t
 t = t.replace(marker, marker + "\n\nstatic const double kFadeSeconds = 0.008;\nstatic const double kStopDelayMs = 40.0; /* > kFadeSeconds, with margin */\n\n/* --- engine half (sc3_tilde.cpp body, renamed) ------------------ */\n" + engine, 1)
 
+# --- Single multichannel audio outlet -------------------------------------
+# One `multichannelsignal` outlet instead of n `signal` outlets: Max expands
+# it to nchan slots (multichanneloutputs below), so perform64 still receives
+# numouts=nchan and outs[ch]. Outlet order: audio (leftmost), then error,
+# then post. assist and the perform comment are updated to match.
+t = t.replace("""\t} else {
+\t\t// Issue #1 item 10: audio = 0 … n-1, then error = n, post = n+1.
+\t\tconst long n = x->nchan;
+\t\tif (a >= 0 && a < n)
+\t\t\tsnprintf(s, 256, "audio ch%ld (signal, bus %ld)", a, x->busoff + a);
+\t\telse if (a == n)
+\t\t\tsnprintf(s, 256, "error (text)");
+\t\telse if (a == n + 1)
+\t\t\tsnprintf(s, 256, "post / SC console (text)");
+\t\telse
+\t\t\tsnprintf(s, 256, "outlet %ld", a);
+\t}""", """\t} else {
+\t\t// Single multichannelsignal outlet (expanded to nchan by Max):
+\t\t// audio = 0, error = 1, post = 2.
+\t\tif (a == 0)
+\t\t\tsnprintf(s, 256, "audio (multichannelsignal, %ld ch, buses %ld..%ld)",
+\t\t\t         x->nchan, x->busoff, x->busoff + x->nchan - 1);
+\t\telse if (a == 1)
+\t\t\tsnprintf(s, 256, "error (text)");
+\t\telse if (a == 2)
+\t\t\tsnprintf(s, 256, "post / SC console (text)");
+\t\telse
+\t\t\tsnprintf(s, 256, "outlet %ld", a);
+\t}""", 1)
+assert 'audio (multichannelsignal' in t, 'assist outlet branch not rewritten'
+# Channel count for the multichannel outlet (Max SDK: api_19_mc.h).
+assert 'static void scmax_assist(t_scmax *x, void *b, long m, long a, char *s)' in t
+t = t.replace('static void scmax_assist(t_scmax *x, void *b, long m, long a, char *s)', """static long scmax_multichanneloutputs(t_scmax *x, long outletindex)
+{
+\t(void)outletindex; /* one multichannelsignal outlet */
+\treturn x->nchan;
+}
+
+static void scmax_assist(t_scmax *x, void *b, long m, long a, char *s)""", 1)
+assert 'static long scmax_multichanneloutputs' in t
+t = t.replace("""\t/* Issue #1 item 10: for the patch cords, channel `ch` IS outlet `ch`, and the
+\t   outlets were created post, error, ch(n-1) … ch0 (each new outlet goes to the
+\t   LEFT, so the visual order ends up ch0, ch1, …, error, post). `outs[]` follows
+\t   that visual order, so the descending creation is exactly what puts channel
+\t   `ch` in `outs[ch]`: no mirror here (issue #4 measured that the earlier
+\t   `outs[nch-1-ch]` swapped the stereo channels). */""", """\t/* Single `multichannelsignal` outlet: Max expands it to `nchan` slots
+\t   (see scmax_multichanneloutputs), so channel `ch` is `outs[ch]` — no
+\t   mirror here (issue #4 measured that the earlier `outs[nch-1-ch]`
+\t   swapped the stereo channels). */""", 1)
+assert 'Single `multichannelsignal` outlet' in t, 'perform comment not updated'
+
 # --- Post-merge cleanup --------------------------------------------------
 # Shared eval entry-point helpers (editor + `eval`/`send`/`set`/`evalfile`
 # messages all repeated require/stuck/cancel/gain/eval). Inserted before
@@ -260,6 +311,7 @@ t = t.replace("\tjbox_initclass(c, 0);",
               "\tjbox_initclass(c, 0);\n\tclass_dspinitjbox(c); /* jbox DSP class: first field is t_jbox, not t_pxobject */\n"
               '\tclass_addmethod(c, (method)scmax_dsp64, "dsp64", A_CANT, 0);\n'
               '\tclass_addmethod(c, (method)scmax_assist, "assist", A_CANT, 0);\n'
+              '\tclass_addmethod(c, (method)scmax_multichanneloutputs, "multichanneloutputs", A_CANT, 0);\n'
               '\tclass_addattr(c, attr_offset_new("ins", USESYM(long), 0, (method)0L, (method)scmax_ins_set, calcoffset(t_scmax, ins)));\n'
               '\tCLASS_ATTR_SAVE(c, "ins", 0); /* saveable: plain class_addattr alone is not persisted */\n'
               '\tCLASS_ATTR_LONG(c, "nchan", 0, t_scmax, nchan);\n'
@@ -414,11 +466,12 @@ t = t.replace("""	jbox_new((t_jbox *)x, flags, argc, argv);
 	dsp_setupjbox((t_pxjbox *)x, x->ins);
 	object_post((t_object *)x, "scmax~: nchan=%ld bus=%ld", x->nchan, x->busoff);
 
-	/* Outlets in sc3~ order: post, error, then audio descending. */
+	/* Outlets: one multichannelsignal audio outlet (leftmost; Max expands
+	 * it to nchan slots via scmax_multichanneloutputs), then error, then
+	 * post. New outlets go to the left, so creation order is reversed. */
 	x->out_post = outlet_new((t_object *)x, NULL);
 	x->out_err = outlet_new((t_object *)x, NULL);
-	for (long ch = x->nchan; ch-- > 0;)
-		outlet_new((t_object *)x, "signal");
+	outlet_new((t_object *)x, "multichannelsignal");
 
 	x->sr = 0.0;
 	x->maxvec = 0;

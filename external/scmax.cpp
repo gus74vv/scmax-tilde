@@ -1103,6 +1103,12 @@ static void scmax_freeall(t_scmax *x)
 	scmax_note(x, "freeall: s.freeAll (nodes only; clocks and Routines keep running)");
 }
 
+static long scmax_multichanneloutputs(t_scmax *x, long outletindex)
+{
+	(void)outletindex; /* one multichannelsignal outlet */
+	return x->nchan;
+}
+
 static void scmax_assist(t_scmax *x, void *b, long m, long a, char *s)
 {
 	(void)b;
@@ -1118,13 +1124,14 @@ static void scmax_assist(t_scmax *x, void *b, long m, long a, char *s)
 			         "panic (Cmd+.), hardstop, freeall, console 0|1, debug 0|1, "
 			         "port <n>, bang; @ins N (signal inlets), @port N (0 = auto)");
 	} else {
-		// Issue #1 item 10: audio = 0 … n-1, then error = n, post = n+1.
-		const long n = x->nchan;
-		if (a >= 0 && a < n)
-			snprintf(s, 256, "audio ch%ld (signal, bus %ld)", a, x->busoff + a);
-		else if (a == n)
+		// Single multichannelsignal outlet (expanded to nchan by Max):
+		// audio = 0, error = 1, post = 2.
+		if (a == 0)
+			snprintf(s, 256, "audio (multichannelsignal, %ld ch, buses %ld..%ld)",
+			         x->nchan, x->busoff, x->busoff + x->nchan - 1);
+		else if (a == 1)
 			snprintf(s, 256, "error (text)");
-		else if (a == n + 1)
+		else if (a == 2)
 			snprintf(s, 256, "post / SC console (text)");
 		else
 			snprintf(s, 256, "outlet %ld", a);
@@ -1318,12 +1325,10 @@ static void scmax_perform64(t_scmax *x, t_object *dsp64, double **ins, long numi
 		return;
 	}
 
-	/* Issue #1 item 10: for the patch cords, channel `ch` IS outlet `ch`, and the
-	   outlets were created post, error, ch(n-1) … ch0 (each new outlet goes to the
-	   LEFT, so the visual order ends up ch0, ch1, …, error, post). `outs[]` follows
-	   that visual order, so the descending creation is exactly what puts channel
-	   `ch` in `outs[ch]`: no mirror here (issue #4 measured that the earlier
-	   `outs[nch-1-ch]` swapped the stereo channels). */
+	/* Single `multichannelsignal` outlet: Max expands it to `nchan` slots
+	   (see scmax_multichanneloutputs), so channel `ch` is `outs[ch]` — no
+	   mirror here (issue #4 measured that the earlier `outs[nch-1-ch]`
+	   swapped the stereo channels). */
 
 	// Gain ramp (5 ms): cutting to zero mid-wave produces a broadband click. The
 	// target is set by main (panic → 0, eval → 1).
@@ -2417,6 +2422,7 @@ C74_EXPORT void ext_main(void *r) {
 	class_dspinitjbox(c); /* jbox DSP class: first field is t_jbox, not t_pxobject */
 	class_addmethod(c, (method)scmax_dsp64, "dsp64", A_CANT, 0);
 	class_addmethod(c, (method)scmax_assist, "assist", A_CANT, 0);
+	class_addmethod(c, (method)scmax_multichanneloutputs, "multichanneloutputs", A_CANT, 0);
 	class_addattr(c, attr_offset_new("ins", USESYM(long), 0, (method)0L, (method)scmax_ins_set, calcoffset(t_scmax, ins)));
 	CLASS_ATTR_SAVE(c, "ins", 0); /* saveable: plain class_addattr alone is not persisted */
 	CLASS_ATTR_LONG(c, "nchan", 0, t_scmax, nchan);
@@ -2723,11 +2729,12 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv) {
 	dsp_setupjbox((t_pxjbox *)x, x->ins);
 	object_post((t_object *)x, "scmax~: nchan=%ld bus=%ld", x->nchan, x->busoff);
 
-	/* Outlets in sc3~ order: post, error, then audio descending. */
+	/* Outlets: one multichannelsignal audio outlet (leftmost; Max expands
+	 * it to nchan slots via scmax_multichanneloutputs), then error, then
+	 * post. New outlets go to the left, so creation order is reversed. */
 	x->out_post = outlet_new((t_object *)x, NULL);
 	x->out_err = outlet_new((t_object *)x, NULL);
-	for (long ch = x->nchan; ch-- > 0;)
-		outlet_new((t_object *)x, "signal");
+	outlet_new((t_object *)x, "multichannelsignal");
 
 	x->sr = 0.0;
 	x->maxvec = 0;
