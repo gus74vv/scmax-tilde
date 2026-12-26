@@ -2611,29 +2611,55 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv) {
 
 	/* Engine args (positional, before any @attr): [scmax~] = 2 ch from bus 0,
 	 * [scmax~ n] = n ch from bus 0, [scmax~ n bus] = n ch from bus `bus`.
-	 * With NEWDICTIONARY the dictionary atom comes first; attr_args_offset
-	 * marks where the @attrs start (same convention as sc3_new). */
+	 * With NEWDICTIONARY Max passes ONLY the dictionary (argc==1); the box
+	 * text lives in the dictionary under `boxtext` ("scmax~ 2 2"). Fall back
+	 * to argv when there is no dictionary (newobject from code). */
+	x->nchan = 2;
+	x->busoff = 0;
 	{
-		long npos = attr_args_offset((short)argc, argv);
-		long start = (argc > 0 && atomisdictionary(argv)) ? 1 : 0;
-		auto argLong = [&](long k, long dflt) -> long {
-			if (start + k >= npos)
+		const char *bt = NULL;
+		if (d && dictionary_getstring(d, gensym("boxtext"), &bt) == MAX_ERR_NONE && bt) {
+			char buf[256];
+			snprintf(buf, sizeof(buf), "%s", bt);
+			char *p = buf;
+			while (*p == ' ' || *p == '	') ++p;
+			while (*p && *p != ' ' && *p != '	') ++p; /* class name */
+			for (int k = 0; k < 2; ++k) {
+				while (*p == ' ' || *p == '	') ++p;
+				if (!*p || *p == '@') break; /* no more positional args */
+				char *end = NULL;
+				const long v = strtol(p, &end, 10);
+				if (end == p) break;
+				if (k == 0) x->nchan = v; else x->busoff = v;
+				p = end;
+			}
+		} else {
+			long npos = attr_args_offset((short)argc, argv);
+			long start = (argc > 0 && atomisdictionary(argv)) ? 1 : 0;
+			auto argLong = [&](long k, long dflt) -> long {
+				if (start + k >= npos) return dflt;
+				const long tt = atom_gettype(argv + start + k);
+				if (tt == A_LONG) return atom_getlong(argv + start + k);
+				if (tt == A_FLOAT) return (long)atom_getfloat(argv + start + k);
 				return dflt;
-			const long tt = atom_gettype(argv + start + k);
-			if (tt == A_LONG)
-				return atom_getlong(argv + start + k);
-			if (tt == A_FLOAT)
-				return (long)atom_getfloat(argv + start + k);
-			return dflt;
-		};
-		x->nchan = std::max<long>(1, std::min<long>(argLong(0, 2), 16));
-		x->busoff = std::max<long>(0, argLong(1, 0));
-		object_post((t_object *)x, "scmax~: nchan=%ld bus=%ld", x->nchan, x->busoff);
+			};
+			x->nchan = argLong(0, 2);
+			x->busoff = argLong(1, 0);
+		}
 	}
+	x->nchan = std::max<long>(1, std::min<long>(x->nchan, 16));
+	x->busoff = std::max<long>(0, x->busoff);
+	object_post((t_object *)x, "scmax~: nchan=%ld bus=%ld", x->nchan, x->busoff);
 	x->port = 0;
 	x->allowscversion = 0;
 	x->cur.pos = 0;
-	x->ins = std::max<long>(0, std::min<long>(scmax_scan_attr(argc, argv, "ins", 0), 16));
+	/* @ins also lives in the dictionary (box text `scmax~ @ins 2`), not in argv. */
+	{
+		long insv = scmax_scan_attr(argc, argv, "ins", 0);
+		if (d && dictionary_getlong(d, gensym("ins"), &insv) == MAX_ERR_NONE)
+			; /* dictionary value wins */
+		x->ins = std::max<long>(0, std::min<long>(insv, 16));
+	}
 	x->created = 0;
 	x->input_claimed = 0;
 	x->input_warned = 0;
