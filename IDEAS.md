@@ -1,6 +1,6 @@
 # scmax — ideas preliminares: fusionar `sc3~` y `sc_code`
 
-> Estado: **idea, no decidida**. Sin código todavía. Fecha: 25-dic-2026.
+> Estado: **decisiones de diseño tomadas, sin código todavía**. Fecha: 25-dic-2026.
 > Repo de origen: `../sc` (gus74vv/sc3-tilde) — `external/sc3_tilde.cpp`,
 > `external/sc_code/sc_code.cpp`, `external/Sc3Engine.cpp`.
 
@@ -60,17 +60,34 @@ cable vs. `getnamed` vs. nombre hardcodeado queda **obsoleto**.
 - **Se conserva**: `Sc3Engine` intacto (worker, `World`, adopción); el código
   de buffer/paint/teclado/completer de `sc_code`; el `dsp64` y los mensajes de
   `sc3~`. Los tests del editor (1367 checks) se mudan con el código.
-- **Desaparece**: el outlet `eval`, el objeto `sc_code` standalone (o queda
-  como alias fino — TBD), la regla de desacoplamiento.
+- **Desaparece**: el outlet `eval`, el objeto `sc_code` standalone (queda
+  como referencia hasta que `scmax~` funcione), la regla de desacoplamiento.
+
+## Decisiones tomadas
+
+- **Objeto**: `scmax~` (bundle `scmax~.mxo`). El nombre del proyecto sigue siendo `scmax`.
+- **Desarrollo aislado**: el código vive en este repo `scmax/`, standalone.
+  `../sc` no se toca: `sc3~` y `sc_code` quedan como referencia y como lo
+  que funciona mientras tanto. Si el merge sale, esos objetos dejan de ser
+  necesarios.
+- **Primer spike**: solo **eval + audio**. Box editable, `⌘⏎` evalúa directo
+  y el audio sale de ese mismo box. Sin mode-line fancy todavía; el title bar
+  y los contadores del server van en una fase posterior.
+- **Resize**: libre en X e Y, con mínimo **320×120** y default **420×140**
+  (el default actual de `sc_code`).
+- **Multi-instancia**: `World` compartido (singleton `Sc3Engine`); buses por
+  instancia (`start nch`) y stats globales.
+- **Interfaz**: se conservan los mensajes de `sc3~` (`open`, `panic`, `info`,
+  `close`, `@ins`, etc.). Solo el `eval` deja de salir por outlet y llama
+  directo a `Sc3Engine`.
 
 ## Preguntas abiertas
 
-- **Tamaño del box**: el editor *es* el objeto de audio. Comportamiento al
-  redimensionar, `dsp64` con GUI.
-- **Varias instancias**: comparten un `World`; los bloques de buses siguen
-  siendo por instancia, los contadores del server son globales. El title bar
-  muestra bus por instancia + stats globales.
-- **Release**: ¿un solo bundle o mantener `sc_code` standalone para quien
-  quiera editor sin engine? ¿El `sc_code` actual queda deprecated?
-- **Nombre**: `scmax` (propuesto). Alternativas barajadas: `sc3editor`,
+- **Release**: ¿un solo bundle `scmax~` o mantener `sc_code` standalone para
+  quien quiera editor sin engine? ¿El `sc_code` actual queda deprecated?
+- **Sync con `../sc`**: el código se copia a este repo como snapshot
+  (aislado). ¿Cómo se actualiza cuando `Sc3Engine` / `sc_code` cambien en el
+  repo de origen? ¿Re-copia manual registrando el commit de origen, o se
+  congela la versión del spike?
+- **Nombre**: decidido: `scmax~`. Alternativas descartadas: `sc3editor`,
   `sc3-studio`.
