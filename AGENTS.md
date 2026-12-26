@@ -10,6 +10,9 @@ Pi (`~/.pi/agent/AGENTS.md`) siguen vigentes; esto es específico del proyecto.
 3. Las sesiones son cortas (180k): no re-leer `external/scmax.cpp` entero
    (4298 líneas) — está generado; la fuente de verdad es
    `tools/gen_scmax.py` + `../sc`.
+4. Si el contexto fue compactado (`/pi-vcc`) y falta historial, usar
+   `vcc_recall` antes de afirmar que algo se perdió: el historial crudo
+   sigue en el archivo de sesión.
 
 ## Codemode (obligatorio)
 

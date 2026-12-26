@@ -19,6 +19,8 @@
   `phase1/compat/SCMaxCompat` ni `licenses/` (ver `docs/BUILD.md`).
 - **Sin probar en Max**: cero verificación runtime. El primer objetivo es
   probarlo, no agregar features.
+- **Último commit**: `c88f36e` (docs: require codemode in repo AGENTS).
+  Todo lo durable está commiteado; `git status` limpio.
 
 ## Próximos pasos (en orden)
 
@@ -55,6 +57,16 @@
 | `docs/SPIKE.md` | Cómo se hizo el merge, qué cambió, limitaciones |
 | `docs/PROVENANCE.md` | De dónde salió cada fuente (snapshot de `../sc`) |
 | `AGENTS.md` | Reglas para agentes/sesiones futuras en este repo |
+
+## Compactación (pi-vcc)
+
+El usuario corre `/pi-vcc` a mano para compactar la sesión (compactador
+algorítmico de `@sting8k/pi-vcc`, config en `~/.pi/agent/pi-vcc-config.json`:
+`overrideDefaultCompaction` + `smartKeepTail` + `summarizeBranches`).
+La compactación es segura porque el estado durable vive en este repo
+(HANDOFF + IDEAS + docs), no en la conversación. Si tras compactar falta
+historial, recuperarlo con `vcc_recall` (busca en el archivo de sesión
+crudo) antes de decir que el contexto se perdió.
 
 ## Comandos mínimos
 
