@@ -2152,7 +2152,7 @@ static t_max_err scmax_set_fontsize(t_scmax *x, t_object *attr, long argc, t_ato
  * name, stores the key, and rejects unknown names without changing anything.
  * If AppKit enumeration fails, fall back to the classic monospace list. */
 struct scmax_font_entry { std::string key; std::string family; };
-static std::vector<scmax_font_entry> scmax_font_table() {
+static const std::vector<scmax_font_entry> &scmax_font_table() {
 	static std::vector<scmax_font_entry> cache;
 	if (!cache.empty()) return cache;
 	std::vector<std::string> fams = scmax_font_families();
@@ -2164,7 +2164,7 @@ static std::vector<scmax_font_entry> scmax_font_table() {
 		for (char &c : key) if (c == ' ') c = '-';
 		cache.push_back({key, f});
 	}
-	return cache;
+	return cache; /* reference to the static cache: callers may keep pointers */
 }
 static bool scmax_font_ci_eq(const char *a, const char *b) {
 	if (!a || !b) return false;

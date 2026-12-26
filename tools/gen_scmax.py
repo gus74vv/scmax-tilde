@@ -968,7 +968,7 @@ _font_block = '''/* --- @font: every installed family (mirrors @theme) ---------
  * name, stores the key, and rejects unknown names without changing anything.
  * If AppKit enumeration fails, fall back to the classic monospace list. */
 struct scmax_font_entry { std::string key; std::string family; };
-static std::vector<scmax_font_entry> scmax_font_table() {
+static const std::vector<scmax_font_entry> &scmax_font_table() {
 \tstatic std::vector<scmax_font_entry> cache;
 \tif (!cache.empty()) return cache;
 \tstd::vector<std::string> fams = scmax_font_families();
@@ -980,7 +980,7 @@ static std::vector<scmax_font_entry> scmax_font_table() {
 \t\tfor (char &c : key) if (c == ' ') c = '-';
 \t\tcache.push_back({key, f});
 \t}
-\treturn cache;
+\treturn cache; /* reference to the static cache: callers may keep pointers */
 }
 static bool scmax_font_ci_eq(const char *a, const char *b) {
 \tif (!a || !b) return false;
