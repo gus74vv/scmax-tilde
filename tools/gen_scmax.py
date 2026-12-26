@@ -656,6 +656,84 @@ t = t.replace('\tscmax_after_key(x, line_before); /* invalida highlight / autowr
               '\tscmax_after_key(x, line_before); /* invalida highlight / autowrite / redraw */\n\tscmax_text_changed_if(x, len_before);', 1)
 assert 'scmax_text_changed' in t, 'dirty marking not inserted'
 
+# Online help for the class under the caret (⌘⇧D, plus `help` message).
+# The SC IDE's ⌘D is not usable in Max (⌘D duplicates the object — see
+# ../sc SMOKE.md), so the chord is ⌘⇧D; ⌘D alone falls through to Max.
+_help = '''/* --- Online help for the class under the caret (SC IDE's ⌘D is not
+ * usable here: in Max ⌘D duplicates the object, so the chord never reaches
+ * `key`). Only classes: an identifier starting with an uppercase letter,
+ * validated against the class index when it is loaded. The browser is the
+ * system default (`open`); no HelpBrowser / engine needed. `help` message:
+ * `help` = word at caret, `help <Class>` = explicit name. */
+static std::string scmax_word_at_caret(const std::string &text, int caret)
+{
+	if (caret < 0) caret = 0;
+	if (caret > (int)text.size()) caret = (int)text.size();
+	int b = caret;
+	while (b > 0 && sc_code::Completer::is_word_byte((unsigned char)text[(size_t)b - 1]))
+		--b;
+	int e = caret;
+	while (e < (int)text.size() && sc_code::Completer::is_word_byte((unsigned char)text[(size_t)e]))
+		++e;
+	return text.substr((size_t)b, (size_t)(e - b));
+}
+
+static void scmax_open_help(t_scmax *x, const std::string &name)
+{
+	if (name.empty()) {
+		object_error((t_object *)x, "help: no class under the caret");
+		return;
+	}
+	if (!(name[0] >= 'A' && name[0] <= 'Z')) {
+		object_error((t_object *)x, "help: '%s' is not a class (classes start with an uppercase letter)", name.c_str());
+		return;
+	}
+	if (x->index) {
+		scmax_index_refresh(x);
+		if (x->index->entries() > 0) {
+			const std::vector<std::string> classes = x->index->class_names();
+			if (std::find(classes.begin(), classes.end(), name) == classes.end()) {
+				object_error((t_object *)x, "help: '%s' is not a known class (index: %d entries)", name.c_str(), x->index->entries());
+				return;
+			}
+		}
+	}
+	const std::string url = "https://doc.sccode.org/Classes/" + name + ".html";
+	if (std::system(("open '" + url + "'").c_str()) != 0)
+		object_error((t_object *)x, "help: could not open %s", url.c_str());
+	else
+		scmax_post(x, "help: %s", url.c_str());
+}
+
+static void scmax_help_at_caret(t_scmax *x)
+{
+	if (!x->buf) return;
+	scmax_open_help(x, scmax_word_at_caret(x->buf->text(), x->buf->caret()));
+}
+
+static void scmax_help_msg(t_scmax *x, t_symbol *s, long argc, t_atom *argv)
+{
+	(void)s;
+	if (argc > 0 && argv && atom_gettype(argv) == A_SYM)
+		scmax_open_help(x, atom_getsym(argv)->s_name);
+	else
+		scmax_help_at_caret(x);
+}
+
+'''
+assert '/* Returns true if the combination was ours' in t
+t = t.replace('/* Returns true if the combination was ours', _help + '/* Returns true if the combination was ours', 1)
+# ⌘⇧D only: ⌘D alone returns false so Max keeps its duplicate-object chord.
+t = t.replace("\tcase 'z': /* 122; ⇧⌘Z = 122 + shift */", "\tcase 'd': /* 100; ⇧⌘D only — ⌘D alone is Max's duplicate */\n\t\tif (shift) {\n\t\t\tscmax_help_at_caret(x);\n\t\t\treturn true;\n\t\t}\n\t\treturn false;\n\tcase 'z': /* 122; ⇧⌘Z = 122 + shift */", 1)
+assert 'scmax_help_at_caret' in t and 'scmax_open_help' in t, 'online help not inserted'
+# `help` message (inlet): no args = word at caret, `help <Class>` = explicit.
+t = t.replace('\tclass_addmethod(c, (method)scmax_freeall, "freeall", 0);',
+              '\tclass_addmethod(c, (method)scmax_freeall, "freeall", 0);\n\tclass_addmethod(c, (method)scmax_help_msg, "help", A_GIMME, 0);', 1)
+# Forward declaration with the other handlers (defined in the key section).
+t = t.replace('static long scmax_key(t_scmax *x, t_object *patcherview, long keycode, long modifiers, long textcharacter);',
+              'static long scmax_key(t_scmax *x, t_object *patcherview, long keycode, long modifiers, long textcharacter);\n'
+              'static void scmax_help_msg(t_scmax *x, t_symbol *s, long argc, t_atom *argv);', 1)
+
 
 # Auto-boot: an eval with the engine closed boots it instead of erroring
 # (the eval is queued by the worker and runs once ready). Forward-declare

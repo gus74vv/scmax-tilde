@@ -107,6 +107,14 @@ raro en Max.) Solo nombres limpios, sin variantes “for Powerline”.
   `sig.dup(2)`). Sin cambios de código: ya estaba implementado
   (`dsp_setupjbox(x, x->ins)` + `claimInput` en `dsp64`).
 
+- **Ayuda online de clases** (26-dic-2026, sin verificar en Max): `⌘⇧D`
+  (o mensaje `help` / `help <Clase>`) abre
+  `https://doc.sccode.org/Classes/<Clase>.html` en el navegador del
+  sistema. Solo clases (mayúscula inicial), validadas contra el índice
+  cuando está cargado. `⌘D` no sirve: en Max duplica el objeto (verificado
+  en `../sc` SMOKE.md). Falta verificar que `⌘⇧D` llegue a `scmax_key`;
+  el mensaje `help` es la vía determinista mientras tanto.
+
 ## Próximos pasos (en orden)
 
 1. **Probar en Max** (patch nuevo, sin `sc3~`/`sc_code`): [HECHO — ver Estado]

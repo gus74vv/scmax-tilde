@@ -2485,6 +2485,7 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv);
 static void scmax_free(t_scmax *x);
 static void scmax_paint(t_scmax *x, t_object *view);
 static long scmax_key(t_scmax *x, t_object *patcherview, long keycode, long modifiers, long textcharacter);
+static void scmax_help_msg(t_scmax *x, t_symbol *s, long argc, t_atom *argv);
 static void scmax_focusgained(t_scmax *x, t_object *patcherview);
 static void scmax_focuslost(t_scmax *x, t_object *patcherview);
 static void scmax_mouseenter(t_scmax *x, t_object *patcherview, t_pt pt, long modifiers);
@@ -2547,6 +2548,7 @@ C74_EXPORT void ext_main(void *r) {
 	class_addmethod(c, (method)scmax_panic, "stop", 0);
 	class_addmethod(c, (method)scmax_hardstop, "hardstop", 0);
 	class_addmethod(c, (method)scmax_freeall, "freeall", 0);
+	class_addmethod(c, (method)scmax_help_msg, "help", A_GIMME, 0);
 
 	class_addmethod(c, (method)scmax_paint, "paint", A_CANT, 0);
 	class_addmethod(c, (method)scmax_key, "key", A_CANT, 0);
@@ -3902,6 +3904,67 @@ static void scmax_paste(t_scmax *x) {
 	x->buf->insert_text(text); /* replaces the selection if there is one (a single undo step) */
 }
 
+/* --- Online help for the class under the caret (SC IDE's ⌘D is not
+ * usable here: in Max ⌘D duplicates the object, so the chord never reaches
+ * `key`). Only classes: an identifier starting with an uppercase letter,
+ * validated against the class index when it is loaded. The browser is the
+ * system default (`open`); no HelpBrowser / engine needed. `help` message:
+ * `help` = word at caret, `help <Class>` = explicit name. */
+static std::string scmax_word_at_caret(const std::string &text, int caret)
+{
+	if (caret < 0) caret = 0;
+	if (caret > (int)text.size()) caret = (int)text.size();
+	int b = caret;
+	while (b > 0 && sc_code::Completer::is_word_byte((unsigned char)text[(size_t)b - 1]))
+		--b;
+	int e = caret;
+	while (e < (int)text.size() && sc_code::Completer::is_word_byte((unsigned char)text[(size_t)e]))
+		++e;
+	return text.substr((size_t)b, (size_t)(e - b));
+}
+
+static void scmax_open_help(t_scmax *x, const std::string &name)
+{
+	if (name.empty()) {
+		object_error((t_object *)x, "help: no class under the caret");
+		return;
+	}
+	if (!(name[0] >= 'A' && name[0] <= 'Z')) {
+		object_error((t_object *)x, "help: '%s' is not a class (classes start with an uppercase letter)", name.c_str());
+		return;
+	}
+	if (x->index) {
+		scmax_index_refresh(x);
+		if (x->index->entries() > 0) {
+			const std::vector<std::string> classes = x->index->class_names();
+			if (std::find(classes.begin(), classes.end(), name) == classes.end()) {
+				object_error((t_object *)x, "help: '%s' is not a known class (index: %d entries)", name.c_str(), x->index->entries());
+				return;
+			}
+		}
+	}
+	const std::string url = "https://doc.sccode.org/Classes/" + name + ".html";
+	if (std::system(("open '" + url + "'").c_str()) != 0)
+		object_error((t_object *)x, "help: could not open %s", url.c_str());
+	else
+		scmax_post(x, "help: %s", url.c_str());
+}
+
+static void scmax_help_at_caret(t_scmax *x)
+{
+	if (!x->buf) return;
+	scmax_open_help(x, scmax_word_at_caret(x->buf->text(), x->buf->caret()));
+}
+
+static void scmax_help_msg(t_scmax *x, t_symbol *s, long argc, t_atom *argv)
+{
+	(void)s;
+	if (argc > 0 && argv && atom_gettype(argv) == A_SYM)
+		scmax_open_help(x, atom_getsym(argv)->s_name);
+	else
+		scmax_help_at_caret(x);
+}
+
 /* Returns true if the combination was ours (⇒ consume the key). */
 static bool scmax_command_key(t_scmax *x, long keycode, bool shift) {
 	switch (keycode) {
@@ -3921,6 +3984,12 @@ static bool scmax_command_key(t_scmax *x, long keycode, bool shift) {
 			return true;
 		scmax_cut(x);
 		return true;
+	case 'd': /* 100; ⇧⌘D only — ⌘D alone is Max's duplicate */
+		if (shift) {
+			scmax_help_at_caret(x);
+			return true;
+		}
+		return false;
 	case 'z': /* 122; ⇧⌘Z = 122 + shift */
 		if (x->readonly)
 			return true;
