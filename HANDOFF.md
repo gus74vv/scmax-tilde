@@ -75,10 +75,14 @@ mergear esa rama a main — fuera de este repo.)
 de `../sc @ e67ee56` (incluyen el caso 7g del `Synth` desnudo y el
 reset de `~sc3out`); targets `engine_test`/`multi_test`/`test` en
 `external/Makefile` contra el `Sc3Engine` local. Gate verde:
-`make -C external test` (engine a 48 kHz y 44.1 kHz + multi). Quedan
-fuera por ahora: `threadbus_logic_test` (necesita `phase1/TestClient.h`
-+ fixture de class library, no presentes en scmax), `selfcontained_test`
-(payload staged) y los tests de editor (`sc_code_test`).
+`make -C external test` (engine a 48 kHz y 44.1 kHz + multi). Completado
+el 26-dic-2026: `threadbus_logic_test` (con `phase1/TestClient.h` copiado
+verbatim y fixture `build/cl/SCClassLibrary` desde vendor + SCMaxCompat),
+`selfcontained_test` (target `payload` con `scripts/stage_bundle.sh`) y
+los 16 tests de editor (`editor_test`, compilados contra todo `CORE_SRC`).
+Gate completo verde. Fuera del gate: `index-real` (dump con sclang) y los
+tests de `../sc` que no aplican (reopen/input/fail/loop/evalcheck,
+coexist, gate de refs).
 
 ## Bare `Synth` toma el bus de la instancia (26-dic-2026, `e67ee56` integrado)
 

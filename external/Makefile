@@ -26,6 +26,8 @@ BIN := build/scmax~
 CORE_SRC := sc_lexer.cpp sc_region.cpp sc_buffer.cpp sc_indent.cpp sc_scroll.cpp sc_highlight.cpp \
             sc_bracket.cpp sc_wrap.cpp sc_blink.cpp sc_snip.cpp sc_path.cpp sc_index.cpp \
             sc_call.cpp sc_bar.cpp sc_complete.cpp sc_theme.cpp
+CORE_HDR := sc_lexer.h sc_region.h sc_buffer.h sc_indent.h sc_scroll.h sc_highlight.h sc_bracket.h \
+            sc_wrap.h sc_blink.h sc_snip.h sc_path.h sc_index.h sc_call.h sc_bar.h sc_complete.h sc_theme.h
 UI_SRC   := scmax.cpp sc_clipboard.mm sc_filedialog.mm sc_fonts.mm
 
 # --- libsndfile copied from SC.app (same rule as ../sc/external/Makefile) ---
@@ -41,7 +43,7 @@ $(SNDFILE):
 	@codesign --force --sign - $@ 2>/dev/null || \
 	  echo "WARNING: ad-hoc codesign failed on $@"
 
-.PHONY: all clean test engine_test multi_test
+.PHONY: all clean test engine_test multi_test threadbus_logic_test selfcontained_test payload editor_test
 all: $(BIN)
 
 # jpatcher_syms.c is C (duplicate tentative definitions are legal in C, not C++):
@@ -77,10 +79,56 @@ multi_test: tests/multi_test.cpp Sc3Engine.cpp Sc3Engine.h Sc3LangClient.h $(SND
 	$(CXX) $(CXXFLAGS) $(ARCHFLAGS) $(SC_CXX_INCLUDES) $(EXTRA_CXXFLAGS) \
 	    tests/multi_test.cpp Sc3Engine.cpp -o build/multi_test $(SC_LIBS) $(EXTRA_LDFLAGS)
 
-test: engine_test multi_test
+test: engine_test multi_test threadbus_logic_test selfcontained_test editor_test
 	./build/engine_test
 	SC3_SR=44100 ./build/engine_test
 	./build/multi_test
+	./build/selfcontained_test
+
+# --- editor core tests (pure C++, no SC, no Max) -----------------------------
+# Ported verbatim from ../sc/external/sc_code/tests (../sc @ e67ee56); each
+# compiles against the whole CORE_SRC (a superset of the per-test deps in
+# ../sc's Makefile). `index-real` (sclang dump) is not part of this gate.
+EDITOR_TESTS := lexer_test region_test buffer_test indent_test scroll_test \
+                highlight_test bracket_test wrap_test blink_test snip_test \
+                path_test index_test call_test bar_test complete_test theme_test
+build/%_test: tests/%_test.cpp $(CORE_SRC) $(CORE_HDR)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) $(ARCHFLAGS) $< $(CORE_SRC) -o $@
+editor_test: $(addprefix build/,$(EDITOR_TESTS))
+	@for t in $(EDITOR_TESTS); do ./build/$$t || exit 1; done
+
+# --- per-instance bus logic (sclang only, no server/World) -------------------
+# Fixture: stock class library (vendor SC) + this repo's SCMaxCompat, built
+# like `make -C ../phase1 compat` in ../sc. The module copy is refreshed on
+# every run so the test never sees a stale SCMaxCompat.
+CLFIXTURE := build/cl/SCClassLibrary
+$(CLFIXTURE):
+	@rm -rf build/cl
+	@mkdir -p build/cl
+	cp -R "$(SC)/SCClassLibrary" "$(CLFIXTURE)"
+	cp -R ../phase1/compat/SCMaxCompat "$(CLFIXTURE)/SCMaxCompat"
+threadbus_logic_test: tests/threadbus_logic_test.cpp $(CLFIXTURE)
+	@rm -rf "$(CLFIXTURE)/SCMaxCompat" && cp -R ../phase1/compat/SCMaxCompat "$(CLFIXTURE)/SCMaxCompat"
+	@ln -sfn "$(abspath $(CLFIXTURE))" build/SCClassLibrary
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) $(ARCHFLAGS) $(SC_CXX_INCLUDES) $(EXTRA_CXXFLAGS) \
+	    tests/threadbus_logic_test.cpp -o build/threadbus_logic_test $(SC_LIBS) $(EXTRA_LDFLAGS)
+	./build/threadbus_logic_test
+
+# --- self-contained boot from a staged payload (no SC.app) -------------------
+PAYLOAD := build/payload
+COMPAT_SC := $(wildcard ../phase1/compat/SCMaxCompat/*.sc ../phase1/compat/SCMaxCompat/*/*.sc)
+$(PAYLOAD)/Contents/Resources/SCClassLibrary: scripts/stage_bundle.sh $(SNDFILE) $(COMPAT_SC)
+	@mkdir -p $(PAYLOAD)/Contents/MacOS
+	SC_APP="$(SC_APP)" sh scripts/stage_bundle.sh $(PAYLOAD) $(SC3_ARCH)
+
+payload: $(PAYLOAD)/Contents/Resources/SCClassLibrary
+
+selfcontained_test: tests/selfcontained_test.cpp Sc3Engine.cpp Sc3Engine.h Sc3LangClient.h $(SNDFILE) $(PAYLOAD)/Contents/Resources/SCClassLibrary
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) $(ARCHFLAGS) $(SC_CXX_INCLUDES) $(EXTRA_CXXFLAGS) \
+	    tests/selfcontained_test.cpp Sc3Engine.cpp -o build/selfcontained_test $(SC_LIBS) $(EXTRA_LDFLAGS)
 
 clean:
 	rm -rf build
