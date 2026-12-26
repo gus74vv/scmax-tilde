@@ -102,6 +102,11 @@ raro en Max.) Solo nombres limpios, sin variantes “for Powerline”.
   `object_post` redundante del handler de teclado se eliminó en
   `tools/gen_scmax.py`).
 
+- **`@ins` verificado en Max** (26-dic-2026): entrada mono con
+  `scmax~ 2 0 @ins 1` (un inlet, `SoundIn.ar(0)`, salida duplicada con
+  `sig.dup(2)`). Sin cambios de código: ya estaba implementado
+  (`dsp_setupjbox(x, x->ins)` + `claimInput` en `dsp64`).
+
 ## Próximos pasos (en orden)
 
 1. **Probar en Max** (patch nuevo, sin `sc3~`/`sc_code`): [HECHO — ver Estado]
