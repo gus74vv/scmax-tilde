@@ -174,7 +174,6 @@ typedef struct _sc_code {
 	std::atomic<int> opened;
 	int boot_seen;
 	int console_on;
-	int verbose;         /* @verbose: full diagnostic dumps (report_status) */
 	long ins;
 	int created;
 	int input_claimed;
@@ -590,15 +589,6 @@ static void scmax_report_status(t_scmax *x)
 	const int dspOn = x->opened && x->pump_running && st.ready
 	                      ? sys_getdspobjdspstate((t_object *)x)
 	                      : 0;
-	if (!x->verbose) {
-		scmax_post(x, "scmax~ v%s engine=%s sr=%.0f port=%d%s", SCMAX_VERSION, stateName,
-		           st.sampleRate, st.port, st.selfContained ? " (bundled)" : "");
-		if (!st.error.empty())
-			scmax_post(x, "  error: %s", st.error.c_str());
-		if (!st.versionNote.empty())
-			scmax_post(x, "  warning: %s", st.versionNote.c_str());
-		return;
-	}
 	scmax_post(x, "scmax~ v%s engine=%s sr=%.0f blockLen=%ld maxvec=%ld units=%ld "
 	            "degraded=%s sc=%s%s",
 	         SCMAX_VERSION, stateName, st.sampleRate, st.bufLength,
@@ -1149,32 +1139,6 @@ static void scmax_finish_stop(t_scmax *x)
    It is split into lines for two reasons: the engine chunk ends with '\n' (post()
    already breaks the line ⇒ without this there was one blank line too many) and
    that way every engine line is an independent post, as in the IDE. */
-static bool scmax_is_boot_noise(const std::string &line)
-{
-	static const char *const prefixes[] = {
-		"Compiling directory", "compiling class library", "SC3OPT ",
-		"numentries =", "method table size", "Number of Symbols", "Byte Code Size",
-		"setting clientID", "MIDI Sources:", "MIDI Destinations:",
-		"*** Welcome to SuperCollider", "compile done", "Class tree inited",
-		"Loading Macro Expander", "Macro Expander Commands LOADED",
-		"*****************************", "Safety('", "Initializing SurrealAlgorithms",
-		"Surreal Number", "Butz.curr is", "VSTPlugin ",
-	};
-	for (const char *p : prefixes)
-		if (line.rfind(p, 0) == 0)
-			return true;
-	if (line.find("MIDIEndPoint(") != std::string::npos)
-		return true; /* indented MIDI enumeration */
-	if (line.rfind("Found ", 0) == 0 &&
-	    (line.find("plugins") != std::string::npos || line.find("primitives.") != std::string::npos))
-		return true;
-	if (line.find("method selectors,") != std::string::npos)
-		return true;
-	if (line.rfind("compiled ", 0) == 0 && line.find(" files in ") != std::string::npos)
-		return true;
-	return false;
-}
-
 static void scmax_console_mirror(const std::string &text, bool is_error)
 {
 	size_t end = text.size();
@@ -1186,8 +1150,6 @@ static void scmax_console_mirror(const std::string &text, bool is_error)
 		if (nl == std::string::npos || nl > end)
 			nl = end;
 		std::string line = text.substr(pos, nl - pos);
-		if (!is_error && scmax_is_boot_noise(line))
-			continue; /* boot chatter: the outlets still get it */
 		if (is_error)
 			error("%s", line.c_str());
 		else
@@ -2430,7 +2392,6 @@ C74_EXPORT void ext_main(void *r) {
 	class_addattr(c, attr_offset_new("port", USESYM(long), 0, (method)0L, (method)scmax_port_set, calcoffset(t_scmax, port)));
 	class_addattr(c, attr_offset_new("allowscversion", USESYM(long), 0, (method)0L, (method)0L, calcoffset(t_scmax, allowscversion)));
 	class_addattr(c, attr_offset_new("console", USESYM(long), 0, (method)0L, (method)scmax_console_set, calcoffset(t_scmax, console_on)));
-	class_addattr(c, attr_offset_new("verbose", USESYM(long), 0, (method)0L, (method)0L, calcoffset(t_scmax, verbose)));
 	class_addmethod(c, (method)scmax_bang, "bang", 0);
 	class_addmethod(c, (method)scmax_info, "info", 0);
 	class_addmethod(c, (method)scmax_debug, "debug", A_LONG, 0);
@@ -2709,7 +2670,6 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv) {
 	x->input_claimed = 0;
 	x->input_warned = 0;
 	x->console_on = 1;
-	x->verbose = 0;
 	gConsoleInstances++;
 	for (long i = 0; i < 16; ++i)
 		x->input_conn[i] = -1;
