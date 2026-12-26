@@ -612,6 +612,35 @@ t = t.replace('\tCLASS_ATTR_LONG(c, "titlebar", 0, t_scmax, titlebar);',
               '\tCLASS_ATTR_LONG(c, "titlebar", 0, t_scmax, titlebar);\n\tCLASS_ATTR_LONG(c, "autostart", 0, t_scmax, autostart);\n\tCLASS_ATTR_DEFAULT_SAVE(c, "autostart", 0, "0");', 1)
 assert 'scmax_autostart_tick' in t and 'CLASS_ATTR_DEFAULT_SAVE(c, "autostart"' in t
 
+# Auto-boot: an eval with the engine closed boots it instead of erroring
+# (the eval is queued by the worker and runs once ready). Forward-declare
+# scmax_open (defined after scmax_require_engine upstream).
+t = t.replace('static bool scmax_require_engine(t_scmax *x, const char *what)',
+              'static void scmax_open(t_scmax *x);\nstatic bool scmax_require_engine(t_scmax *x, const char *what)', 1)
+t = t.replace("""\tif (!x->opened) {
+\t\tif (up)
+\t\t\treturn scmax_attach_existing(x, what);
+\t\tobject_error((t_object *)x, "%s: send `open` first", what);
+\t\treturn false;
+\t}
+\tx->opened = false;
+\tobject_error((t_object *)x, "%s: the engine is %s (not open) — send `open`", what,
+\t             eng.stateName());
+\treturn false;""", """\tif (!x->opened) {
+\t\tif (up)
+\t\t\treturn scmax_attach_existing(x, what);
+\t\t/* Engine closed: boot it now; the eval is queued by the worker and
+\t\t * runs once ready (workerMain drains the queue after boot). */
+\t\tscmax_open(x);
+\t\treturn x->opened;
+\t}
+\t/* Flagged open but the World is down (failed boot): retry the boot. */
+\tx->opened = false;
+\tscmax_open(x);
+\treturn x->opened;""", 1)
+assert 'send `open` first' not in t, 'auto-boot: error branch left behind'
+
+
 # Engine state dot in the title bar's left margin: red until the engine is
 # ready, green when ready; clickable (toggles open/close). Geometry is
 # shared between scmax_paint and scmax_mousedown.
@@ -626,11 +655,11 @@ t = t.replace("""\t\tjgraphics_move_to(g, tx, x->ascent + 1.);
 \t\t/* Engine state dot: red until ready, green when ready. Clickable
 \t\t * (see scmax_mousedown): same geometry there. */
 \t\t{
-\t\t\tconst double dot = 10.;
-\t\t\tconst double dx = PAD_X + 2.;
-\t\t\tconst double dy = (x->title_h - dot) * 0.5;
+\t\t\tconst double dot = 8.;
+\t\t\tconst double cx = PAD_X + 2. + dot * 0.5;
+\t\t\tconst double cy = x->title_h * 0.5;
 \t\t\tconst bool ready = Sc3Engine::instance().isReady();
-\t\t\tjgraphics_rectangle(g, dx, dy, dot, dot);
+\t\t\tjgraphics_ellipse(g, cx - dot * 0.5, cy - dot * 0.5, dot, dot);
 \t\t\tjgraphics_set_source_rgba(g, ready ? 0.35 : 0.9, ready ? 0.8 : 0.25, ready ? 0.35 : 0.2, 1.);
 \t\t\tjgraphics_fill(g);
 \t\t}
@@ -656,7 +685,7 @@ t = t.replace("""\t\tjgraphics_move_to(g, tx, x->ascent + 1.);
 \t\t\t} else {
 \t\t\t\tparts.push_back(st.failed ? "failed" : (st.booting ? "booting" : "server off"));
 \t\t\t}
-\t\t\tconst double left = PAD_X + 2. + 10. + 8.;
+\t\t\tconst double left = PAD_X + 2. + 8. + 8.;
 \t\t\tconst double right = tx - 8.;
 \t\t\tif (right > left) {
 \t\t\t\tstd::string label;
@@ -674,7 +703,7 @@ t = t.replace("""\t\tjgraphics_move_to(g, tx, x->ascent + 1.);
 \t\t\t\t\tdouble lw = 0., lh = 0.;
 \t\t\t\t\tjgraphics_text_measure(g, label.c_str(), &lw, &lh);
 \t\t\t\t\tjgraphics_set_source_rgba(g, x->textcolor.red, x->textcolor.green, x->textcolor.blue, 0.4);
-\t\t\t\t\tjgraphics_move_to(g, (left + right - lw) * 0.5, x->ascent + 1.);
+\t\t\t\t\tjgraphics_move_to(g, left, x->ascent + 1.);
 \t\t\t\t\tjgraphics_show_text(g, label.c_str());
 \t\t\t\t}
 \t\t\t}
@@ -686,10 +715,9 @@ t = t.replace("""\t/* Click on the title bar: it does not move the caret (it is 
 \t * scmax_paint): click toggles open/close. The rest of the title bar
 \t * does not move the caret (it is a strip, not text). */
 \tif (x->title_h > 0. && pt.y < x->title_h) {
-\t\tconst double dot = 10.;
-\t\tconst double dx = PAD_X + 2.;
-\t\tconst double dy = (x->title_h - dot) * 0.5;
-\t\tif (pt.x >= dx && pt.x <= dx + dot && pt.y >= dy && pt.y <= dy + dot) {
+\t\tconst double cx = PAD_X + 2. + 4., cy = x->title_h * 0.5, r = 6.;
+\t\tconst double ddx = pt.x - cx, ddy = pt.y - cy;
+\t\tif (ddx * ddx + ddy * ddy <= r * r) {
 \t\t\tif (x->opened && Sc3Engine::instance().isReady())
 \t\t\t\tscmax_close(x);
 \t\t\telse
@@ -715,10 +743,9 @@ t = t.replace("""static void scmax_mouseenter(t_scmax *x, t_object *patcherview,
 \tjmouse_setcursor(patcherview, (t_object *)x, JMOUSE_CURSOR_IBEAM);
 }""", """static void scmax_set_cursor(t_scmax *x, t_object *patcherview, t_pt pt) {
 \tif (x->title_h > 0. && pt.y < x->title_h) {
-\t\tconst double dot = 10.;
-\t\tconst double dx = PAD_X + 2.;
-\t\tconst double dy = (x->title_h - dot) * 0.5;
-\t\tif (pt.x >= dx && pt.x <= dx + dot && pt.y >= dy && pt.y <= dy + dot)
+\t\tconst double cx = PAD_X + 2. + 4., cy = x->title_h * 0.5, r = 6.;
+\t\tconst double ddx = pt.x - cx, ddy = pt.y - cy;
+\t\tif (ddx * ddx + ddy * ddy <= r * r)
 \t\t\tjmouse_setcursor(patcherview, (t_object *)x, JMOUSE_CURSOR_POINTINGHAND);
 \t\telse
 \t\t\tjmouse_setcursor(patcherview, (t_object *)x, JMOUSE_CURSOR_ARROW);

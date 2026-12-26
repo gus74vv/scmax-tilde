@@ -709,6 +709,7 @@ static bool scmax_attach_existing(t_scmax *x, const char *why)
    is also what makes the next `open` boot again instead of answering "already
     open". with the World already up the sync goes the other way — the
    object ATTACHES instead of failing (scmax~ never booted twice). */
+static void scmax_open(t_scmax *x);
 static bool scmax_require_engine(t_scmax *x, const char *what)
 {
 	Sc3Engine &eng = Sc3Engine::instance();
@@ -718,13 +719,15 @@ static bool scmax_require_engine(t_scmax *x, const char *what)
 	if (!x->opened) {
 		if (up)
 			return scmax_attach_existing(x, what);
-		object_error((t_object *)x, "%s: send `open` first", what);
-		return false;
+		/* Engine closed: boot it now; the eval is queued by the worker and
+		 * runs once ready (workerMain drains the queue after boot). */
+		scmax_open(x);
+		return x->opened;
 	}
+	/* Flagged open but the World is down (failed boot): retry the boot. */
 	x->opened = false;
-	object_error((t_object *)x, "%s: the engine is %s (not open) — send `open`", what,
-	             eng.stateName());
-	return false;
+	scmax_open(x);
+	return x->opened;
 }
 
 /* sclang has no preemption, so an eval that loops (e.g. a Number
@@ -3555,11 +3558,11 @@ static void scmax_paint(t_scmax *x, t_object *view) {
 		/* Engine state dot: red until ready, green when ready. Clickable
 		 * (see scmax_mousedown): same geometry there. */
 		{
-			const double dot = 10.;
-			const double dx = PAD_X + 2.;
-			const double dy = (x->title_h - dot) * 0.5;
+			const double dot = 8.;
+			const double cx = PAD_X + 2. + dot * 0.5;
+			const double cy = x->title_h * 0.5;
 			const bool ready = Sc3Engine::instance().isReady();
-			jgraphics_rectangle(g, dx, dy, dot, dot);
+			jgraphics_ellipse(g, cx - dot * 0.5, cy - dot * 0.5, dot, dot);
 			jgraphics_set_source_rgba(g, ready ? 0.35 : 0.9, ready ? 0.8 : 0.25, ready ? 0.35 : 0.2, 1.);
 			jgraphics_fill(g);
 		}
@@ -3585,7 +3588,7 @@ static void scmax_paint(t_scmax *x, t_object *view) {
 			} else {
 				parts.push_back(st.failed ? "failed" : (st.booting ? "booting" : "server off"));
 			}
-			const double left = PAD_X + 2. + 10. + 8.;
+			const double left = PAD_X + 2. + 8. + 8.;
 			const double right = tx - 8.;
 			if (right > left) {
 				std::string label;
@@ -3603,7 +3606,7 @@ static void scmax_paint(t_scmax *x, t_object *view) {
 					double lw = 0., lh = 0.;
 					jgraphics_text_measure(g, label.c_str(), &lw, &lh);
 					jgraphics_set_source_rgba(g, x->textcolor.red, x->textcolor.green, x->textcolor.blue, 0.4);
-					jgraphics_move_to(g, (left + right - lw) * 0.5, x->ascent + 1.);
+					jgraphics_move_to(g, left, x->ascent + 1.);
 					jgraphics_show_text(g, label.c_str());
 				}
 			}
@@ -4441,10 +4444,9 @@ static void scmax_popup_menu(t_scmax *x, t_object *patcherview, t_pt pt) {
 
 static void scmax_set_cursor(t_scmax *x, t_object *patcherview, t_pt pt) {
 	if (x->title_h > 0. && pt.y < x->title_h) {
-		const double dot = 10.;
-		const double dx = PAD_X + 2.;
-		const double dy = (x->title_h - dot) * 0.5;
-		if (pt.x >= dx && pt.x <= dx + dot && pt.y >= dy && pt.y <= dy + dot)
+		const double cx = PAD_X + 2. + 4., cy = x->title_h * 0.5, r = 6.;
+		const double ddx = pt.x - cx, ddy = pt.y - cy;
+		if (ddx * ddx + ddy * ddy <= r * r)
 			jmouse_setcursor(patcherview, (t_object *)x, JMOUSE_CURSOR_POINTINGHAND);
 		else
 			jmouse_setcursor(patcherview, (t_object *)x, JMOUSE_CURSOR_ARROW);
@@ -4490,10 +4492,9 @@ static long scmax_mousedown(t_scmax *x, t_object *patcherview, t_pt pt, long mod
 	 * scmax_paint): click toggles open/close. The rest of the title bar
 	 * does not move the caret (it is a strip, not text). */
 	if (x->title_h > 0. && pt.y < x->title_h) {
-		const double dot = 10.;
-		const double dx = PAD_X + 2.;
-		const double dy = (x->title_h - dot) * 0.5;
-		if (pt.x >= dx && pt.x <= dx + dot && pt.y >= dy && pt.y <= dy + dot) {
+		const double cx = PAD_X + 2. + 4., cy = x->title_h * 0.5, r = 6.;
+		const double ddx = pt.x - cx, ddy = pt.y - cy;
+		if (ddx * ddx + ddy * ddy <= r * r) {
 			if (x->opened && Sc3Engine::instance().isReady())
 				scmax_close(x);
 			else
