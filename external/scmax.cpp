@@ -2611,23 +2611,24 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv) {
 
 	/* Engine args (positional, before any @attr): [scmax~] = 2 ch from bus 0,
 	 * [scmax~ n] = n ch from bus 0, [scmax~ n bus] = n ch from bus `bus`.
-	 * Dictionary first when Max passes NEWDICTIONARY. */
+	 * With NEWDICTIONARY the dictionary atom comes first; attr_args_offset
+	 * marks where the @attrs start (same convention as sc3_new). */
 	{
-		long i = 0;
-		while (i < argc && atom_gettype(argv + i) != A_LONG && atom_gettype(argv + i) != A_FLOAT && atom_gettype(argv + i) != A_SYM)
-			++i; /* skip a leading dictionary/object atom */
+		long npos = attr_args_offset((short)argc, argv);
+		long start = (argc > 0 && atomisdictionary(argv)) ? 1 : 0;
 		auto argLong = [&](long k, long dflt) -> long {
-			if (i + k >= argc)
+			if (start + k >= npos)
 				return dflt;
-			const long tt = atom_gettype(argv + i + k);
+			const long tt = atom_gettype(argv + start + k);
 			if (tt == A_LONG)
-				return atom_getlong(argv + i + k);
+				return atom_getlong(argv + start + k);
 			if (tt == A_FLOAT)
-				return (long)atom_getfloat(argv + i + k);
+				return (long)atom_getfloat(argv + start + k);
 			return dflt;
 		};
 		x->nchan = std::max<long>(1, std::min<long>(argLong(0, 2), 16));
 		x->busoff = std::max<long>(0, argLong(1, 0));
+		object_post((t_object *)x, "scmax~: nchan=%ld bus=%ld", x->nchan, x->busoff);
 	}
 	x->port = 0;
 	x->allowscversion = 0;
