@@ -113,6 +113,14 @@ raro en Max.) Solo nombres limpios, sin variantes “for Powerline”.
   sistema. Solo clases (mayúscula inicial), validadas contra el índice
   cuando está cargado. `⌘D` no sirve: en Max duplica el objeto (verificado
   en `../sc` SMOKE.md). `⌘⇧D` sí llega a `scmax_key`.
+- **Ayuda de métodos** (26-dic-2026, sin verificar en Max): con el caret
+  sobre el método en `Clase.metodo` (p. ej. `Array.exprand`), `⌘⇧D` abre
+  la página de la clase con ancla `#*metodo` (verificado en el HTML de
+  `doc.sccode.org`: los métodos de clase anclan con `*`, los de instancia
+  con `-`; `Clase.metodo` es siempre llamada de clase). Valida con
+  `index->find(owner, method)` (camina la jerarquía) cuando el índice
+  está cargado. `help Array.exprand` también. Métodos sobre variables
+  (`x.metodo`) no se resuelven: no hay tipo estático.
 
 ## Próximos pasos (en orden)
 

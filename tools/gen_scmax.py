@@ -659,23 +659,57 @@ assert 'scmax_text_changed' in t, 'dirty marking not inserted'
 # Online help for the class under the caret (⌘⇧D, plus `help` message).
 # The SC IDE's ⌘D is not usable in Max (⌘D duplicates the object — see
 # ../sc SMOKE.md), so the chord is ⌘⇧D; ⌘D alone falls through to Max.
-_help = '''/* --- Online help for the class under the caret (SC IDE's ⌘D is not
- * usable here: in Max ⌘D duplicates the object, so the chord never reaches
- * `key`). Only classes: an identifier starting with an uppercase letter,
- * validated against the class index when it is loaded. The browser is the
- * system default (`open`); no HelpBrowser / engine needed. `help` message:
- * `help` = word at caret, `help <Class>` = explicit name. */
-static std::string scmax_word_at_caret(const std::string &text, int caret)
+_help = '''/* --- Online help for the class / method under the caret (SC IDE's ⌘D is
+ * not usable here: in Max ⌘D duplicates the object, so the chord never
+ * reaches `key`). Classes: identifier starting with an uppercase letter.
+ * Methods: `Class.method` (caret on the method) opens the class page at
+ * the `#*method` anchor — `Class.method` is a class-side call, so the `*`
+ * prefix is always right. Validated against the class index when it is
+ * loaded. The browser is the system default (`open`); no HelpBrowser /
+ * engine needed. `help` message: `help` = word at caret, `help <Class>` /
+ * `help <Class>.<method>` = explicit. */
+static void scmax_word_bounds(const std::string &text, int caret, int *b, int *e)
 {
 	if (caret < 0) caret = 0;
 	if (caret > (int)text.size()) caret = (int)text.size();
-	int b = caret;
-	while (b > 0 && sc_code::Completer::is_word_byte((unsigned char)text[(size_t)b - 1]))
-		--b;
-	int e = caret;
-	while (e < (int)text.size() && sc_code::Completer::is_word_byte((unsigned char)text[(size_t)e]))
-		++e;
+	int sb = caret;
+	while (sb > 0 && sc_code::Completer::is_word_byte((unsigned char)text[(size_t)sb - 1]))
+		--sb;
+	int se = caret;
+	while (se < (int)text.size() && sc_code::Completer::is_word_byte((unsigned char)text[(size_t)se]))
+		++se;
+	*b = sb;
+	*e = se;
+}
+
+static std::string scmax_word_at_caret(const std::string &text, int caret)
+{
+	int b = 0, e = 0;
+	scmax_word_bounds(text, caret, &b, &e);
 	return text.substr((size_t)b, (size_t)(e - b));
+}
+
+/* The identifier just before a `.` at `pos` (spaces tolerated), or "". */
+static std::string scmax_receiver_before(const std::string &text, int pos)
+{
+	int p = pos;
+	while (p > 0 && (text[(size_t)p - 1] == ' ' || text[(size_t)p - 1] == '\t')) --p;
+	if (p == 0 || text[(size_t)p - 1] != '.') return std::string();
+	--p;
+	int b = p;
+	while (b > 0 && sc_code::Completer::is_word_byte((unsigned char)text[(size_t)b - 1])) --b;
+	if (b == p) return std::string();
+	return text.substr((size_t)b, (size_t)(p - b));
+}
+
+static bool scmax_open_url(t_scmax *x, const std::string &url)
+{
+	if (std::system(("open '" + url + "'").c_str()) != 0) {
+		object_error((t_object *)x, "help: could not open %s", url.c_str());
+		return false;
+	}
+	scmax_post(x, "help: %s", url.c_str());
+	return true;
 }
 
 static void scmax_open_help(t_scmax *x, const std::string &name)
@@ -698,26 +732,58 @@ static void scmax_open_help(t_scmax *x, const std::string &name)
 			}
 		}
 	}
-	const std::string url = "https://doc.sccode.org/Classes/" + name + ".html";
-	if (std::system(("open '" + url + "'").c_str()) != 0)
-		object_error((t_object *)x, "help: could not open %s", url.c_str());
-	else
-		scmax_post(x, "help: %s", url.c_str());
+	scmax_open_url(x, "https://doc.sccode.org/Classes/" + name + ".html");
+}
+
+static void scmax_open_method_help(t_scmax *x, const std::string &owner, const std::string &method)
+{
+	if (owner.empty() || !(owner[0] >= 'A' && owner[0] <= 'Z') || method.empty()) {
+		object_error((t_object *)x, "help: '%s.%s' is not a Class.method", owner.c_str(), method.c_str());
+		return;
+	}
+	if (x->index) {
+		scmax_index_refresh(x);
+		if (x->index->entries() > 0 && !x->index->find(owner, method)) {
+			object_error((t_object *)x, "help: '%s' has no method '%s' (index: %d entries)", owner.c_str(), method.c_str(), x->index->entries());
+			return;
+		}
+	}
+	scmax_open_url(x, "https://doc.sccode.org/Classes/" + owner + ".html#*" + method);
 }
 
 static void scmax_help_at_caret(t_scmax *x)
 {
 	if (!x->buf) return;
-	scmax_open_help(x, scmax_word_at_caret(x->buf->text(), x->buf->caret()));
+	const std::string text = x->buf->text();
+	int b = 0, e = 0;
+	scmax_word_bounds(text, x->buf->caret(), &b, &e);
+	const std::string word = text.substr((size_t)b, (size_t)(e - b));
+	if (!word.empty() && word[0] >= 'A' && word[0] <= 'Z') {
+		scmax_open_help(x, word);
+		return;
+	}
+	const std::string recv = scmax_receiver_before(text, b);
+	if (!recv.empty() && recv[0] >= 'A' && recv[0] <= 'Z') {
+		scmax_open_method_help(x, recv, word);
+		return;
+	}
+	object_error((t_object *)x, "help: '%s' is not a class; for a method put the caret on `Class.method`", word.c_str());
 }
 
 static void scmax_help_msg(t_scmax *x, t_symbol *s, long argc, t_atom *argv)
 {
 	(void)s;
-	if (argc > 0 && argv && atom_gettype(argv) == A_SYM)
-		scmax_open_help(x, atom_getsym(argv)->s_name);
-	else
-		scmax_help_at_caret(x);
+	if (argc > 0 && argv && atom_gettype(argv) == A_SYM) {
+		const char *name = atom_getsym(argv)->s_name;
+		const char *dot = std::strrchr(name, '.');
+		if (dot && dot != name && dot[1]) {
+			scmax_open_method_help(x, std::string(name, dot - name), dot + 1);
+			return;
+		}
+		scmax_open_help(x, name);
+		return;
+	}
+	scmax_help_at_caret(x);
 }
 
 '''
