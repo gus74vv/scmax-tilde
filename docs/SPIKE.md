@@ -9,7 +9,7 @@ queda intacto. El `eval` deja de pasar por outlet y llama directo al engine.
 
 ## Generación
 
-`external/scmax.cpp` (4298 líneas) **no se edita a mano**. Se genera con:
+`external/scmax.cpp` **no se edita a mano**. Se genera con:
 
 ```sh
 python3 tools/gen_scmax.py
@@ -37,24 +37,29 @@ generación, hacerlo explícito en el script, no con un parche manual en
 | `sc_code` era `t_jbox` puro | `t_pxjbox` + `dsp_setupjbox` (UI con audio) |
 | Eval por outlet `eval <code>` | `Sc3Engine::evalWithSetup(ctx, code)` directo, con `~sc3out`/`~sc3n` por instancia |
 | `panic` de teclado por outlet | `scmax_panic(x)` directo |
-| `index` emitía el generador por outlet | Eval directo del `index_generator_code`; la lectura del dump sigue en `paint` |
-| Sin outlets de audio ni `dsp64` | Outlets: post, error, audio `n` (orden de `sc3~`); `dsp64`/`perform64` del engine |
+| `index` emitía el generador por outlet | `scmax_index_refresh`: generación interna (automática cuando falta el archivo y el engine está ready); el mensaje `index` ya no existe |
+| Sin outlets de audio ni `dsp64` | Un outlet `multichannelsignal` (expande a `nchan`) + `error` + `post`; `dsp64`/`perform64` del engine |
 | Args: solo editor | `[scmax~]` = 2 ch bus 0 · `[scmax~ n]` · `[scmax~ n bus]` · `@ins`/`@port`/`@console` |
-| Mensajes de `sc3~` en otro objeto | Registrados en `scmax~`: `open`, `close`, `bang`, `info`, `eval`, `send`, `set`, `evalfile`, `panic`, `stop`, `hardstop`, `freeall`, `debug`, `console`, `port` |
+| Mensajes de `sc3~` en otro objeto | Registrados en `scmax~`: `open`, `close`, `bang`, `info`, `eval`, `send`, `set`, `evalfile`, `panic`, `stop`, `hardstop`, `freeall`, `debug`, `console`, `port`, `webhelp` (ayuda online de SC; no se llama `help` para no robarle el menú "Open Help" a Max) y los del editor (`theme`, `font`, `snippets`, `scrollspeed`) |
+| Title bar de `sc_code` ("sclang") | Mode-line con los 6 contadores del server (`cpu`, `u/s/g/d` …) + dot de estado, repaint ~1 s |
+| Dos helps por separado | Uno fusionado: `tools/make_help.py` → `external/help/scmax~.maxhelp` (9 tabs) |
 
-## Limitaciones conocidas del spike
+## Estado (26-dic-2026)
 
-- **Sin probar en Max.** Compila, pero el runtime (boot, audio, eval) está
-  sin verificar. Primer trabajo: probarlo (HANDOFF paso 2).
-- **Mínimo 320×120 decidido, no enforceado**: no se encontró API de
+Probado en Max: creación, eval y audio, dos instancias por bus, mode-line,
+dirty al editar, índice automático, `webhelp` y ayuda online. Gate headless
+completo (`make -C external test`): engine, multi, threadbus, self-contained
+y los 16 tests de editor, portados verbatim desde `../sc @ e67ee56`.
+
+## Limitaciones conocidas
+
+- **Resize mínimo 320×120 decidido, no enforceado**: no se encontró API de
   min-size en el SDK; queda `JBOX_GROWBOTH` con default 550×320.
-- **Sin title bar / mode-line**: los 6 contadores del server
-  (`numUnits`, `numGraphs`, `numGroups`, `numSynthDefs`, `avgCPU`,
-  `peakCPU`) y el repaint ~1s van en una fase posterior. El title bar hoy
-  es el de `sc_code` ("sclang").
-- **Sin tests migrados**: los 1373 checks headless del editor siguen en
-  `../sc/external/sc_code`. El core `sc_*` se copió verbatim.
-- **Sin help file**: falta `scmax~.maxhelp`.
-- **`index` internalizado** (cleanup post-merge): ya no hay mensaje `index`;
-  la generación vive en `scmax_index_refresh` (automática cuando falta el
-  archivo y el engine está ready; se re-arma si el archivo desaparece).
+- **Help en pulida**: funciona desde el menú contextual, pero a simple ojo
+  hay detalles por corregir (revisar con detenimiento; corregir vía
+  `tools/make_help.py`).
+- **Segunda instancia**: muestra el estado global del World y se attacha
+  lazy al evaluar; sin distinción visual por ahora (comportamiento
+  aceptado).
+- **`../sc` sigue siendo la referencia**: los cambios que vengan de ahí
+  se portan verbatim y se registran en `docs/PROVENANCE.md`.
