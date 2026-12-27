@@ -29,6 +29,13 @@ CORE_SRC := sc_lexer.cpp sc_region.cpp sc_buffer.cpp sc_indent.cpp sc_scroll.cpp
 CORE_HDR := sc_lexer.h sc_region.h sc_buffer.h sc_indent.h sc_scroll.h sc_highlight.h sc_bracket.h \
             sc_wrap.h sc_blink.h sc_snip.h sc_path.h sc_index.h sc_call.h sc_bar.h sc_complete.h sc_theme.h
 UI_SRC   := scmax.cpp sc_clipboard.mm sc_filedialog.mm sc_fonts.mm
+# Local headers every TU may include: objects rebuild when any of them
+# changes, but only the affected TUs, not the whole link.
+ALL_HDR  := $(CORE_HDR) Sc3Engine.h Sc3LangClient.h sc_clipboard.h sc_filedialog.h sc_fonts.h ide_themes.h
+# Object files (build/%.o) instead of one monolithic link invocation:
+# a change to one .cpp/.mm recompiles only its object.
+ALL_OBJ  := $(patsubst %.cpp,build/%.o,$(CORE_SRC)) build/scmax.o build/Sc3Engine.o \
+            build/sc_clipboard.o build/sc_filedialog.o build/sc_fonts.o build/jpatcher_syms.o
 
 # --- libsndfile copied from SC.app (same rule as ../sc/external/Makefile) ---
 $(SNDFILE):
@@ -52,7 +59,19 @@ build/jpatcher_syms.o:
 	@mkdir -p build
 	cc -O2 $(ARCHFLAGS) -I"$(MAXINC)" -c "$(MAXINC)/common/jpatcher_syms.c" -o $@
 
-$(BIN): scmax.cpp Sc3Engine.cpp Sc3Engine.h Sc3LangClient.h sc.mk $(SNDFILE) build/jpatcher_syms.o $(CORE_SRC) $(UI_SRC)
+build/%.o: %.cpp $(ALL_HDR) sc.mk
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) $(ARCHFLAGS) $(WARN) \
+	    -I"$(MAXINC)" -I"$(MSPINC)" $(SC_CXX_INCLUDES) \
+	    $(EXTRA_CXXFLAGS) -c $< -o $@
+
+build/%.o: %.mm $(ALL_HDR) sc.mk
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) $(ARCHFLAGS) $(WARN) \
+	    -I"$(MAXINC)" -I"$(MSPINC)" $(SC_CXX_INCLUDES) \
+	    $(EXTRA_CXXFLAGS) -c $< -o $@
+
+$(BIN): $(ALL_OBJ) $(SNDFILE)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) $(ARCHFLAGS) $(WARN) \
 	    -I"$(MAXINC)" -I"$(MSPINC)" $(SC_CXX_INCLUDES) \
@@ -60,8 +79,7 @@ $(BIN): scmax.cpp Sc3Engine.cpp Sc3Engine.h Sc3LangClient.h sc.mk $(SNDFILE) bui
 	    -bundle -undefined dynamic_lookup \
 	    -F"$(MSPINC)" -framework MaxAudioAPI \
 	    -framework AppKit -framework UniformTypeIdentifiers \
-	    scmax.cpp Sc3Engine.cpp $(CORE_SRC) sc_clipboard.mm sc_filedialog.mm sc_fonts.mm \
-	    build/jpatcher_syms.o \
+	    $(ALL_OBJ) \
 	    $(SC_LIBS) $(EXTRA_LDFLAGS) \
 	    -o $@
 

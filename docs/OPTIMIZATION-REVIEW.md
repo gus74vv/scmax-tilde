@@ -79,11 +79,11 @@ El highlight ya tiene la infraestructura incremental (`Highlight::ensure` con `s
 
 ## P2 — Generación y build (mantenibilidad, no runtime)
 
-### 12. `gen_scmax.py`: ~100 `.replace()` sin verificación
-Solo 49 `assert` para ~100 reemplazos; varios `t.replace(...)` sin `count` ni chequeo posterior. Si `../sc` cambia un espacio, el generador produce un `scmax.cpp` que compila pero sin la feature. Peores: el corte del engine arranca en `engine_src[129:]` (línea mágica 130, aunque el final sí está anclado en `sc3_new`), y el assert final `assert "sc3_tilde" not in ... or True` es un no-op. **Propuesta:** helper `patch(t, old, new, count=1)` que falle si el patrón no aparece exactamente `count` veces, aplicado a todos los sitios; anclar el inicio del slice en la declaración forward de la pump.
+### 12. `gen_scmax.py`: ~100 `.replace()` sin verificación ✅ Implementado (26-dic-2026)
+Solo 49 `assert` para ~100 reemplazos; varios `t.replace(...)` sin `count` ni chequeo posterior. Si `../sc` cambia un espacio, el generador produce un `scmax.cpp` que compila pero sin la feature. Peores: el corte del engine arranca en `engine_src[129:]` (línea mágica 130, aunque el final sí está anclado en `sc3_new`), y el assert final `assert "sc3_tilde" not in ... or True` es un no-op. **Implementado:** helpers `patch(text, old, new, count=1)` (falla si el ancla no aparece exactamente `count` veces) y `patch_all` (renames globales, falla si falta) aplicados a los 110 sitios; inicio del slice anclado en la forward de `sc3_pump_start` (con su comentario) y final en `sc3_new`; assert final real (solo la mención de procedencia). La verificación expuso 3 no-ops silenciosos: los defines `SC_KEY_*` ya renombrados por el `re.sub` previo (eliminados), el `line_before` de Tab ya presente en `../sc` HEAD (idempotente) y el repaint del dot en transiciones, perdido tras P1-9 (ancla corregida, restaurado). Salida regenerada: +2 líneas vs. antes. Gates `make -C external test` + binario + bundle verdes.
 
-### 13. Build monolítico
-`external/Makefile`: una sola invocación `c++` con todos los `CORE_SRC` + `scmax.cpp` + `Sc3Engine.cpp` + `.mm`. Cualquier cambio recompila todo (y `scmax.cpp` solo ya son 4816 líneas en un TU). **Propuesta:** reglas de objetos `.o` con dependencia de headers (el `$(BIN)` ya depende de ellos, pero no hay objetos intermedios). Sin cambiar el código generado.
+### 13. Build monolítico ✅ Implementado (26-dic-2026)
+`external/Makefile`: una sola invocación `c++` con todos los `CORE_SRC` + `scmax.cpp` + `Sc3Engine.cpp` + `.mm`. Cualquier cambio recompila todo (y `scmax.cpp` solo ya son 4816 líneas en un TU). **Implementado:** reglas `build/%.o` (`.cpp` y `.mm`) con dependencia de todos los headers locales (`ALL_HDR`); `$(BIN)` enlaza solo los `.o`. Verificado: tocar `sc_lexer.cpp` recompila 1 objeto y re-enlaza. Sin cambiar el código generado. Gates `make -C external test` + binario + bundle (`check_bundle.sh --self-contained`) verdes.
 
 ---
 
