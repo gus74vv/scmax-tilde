@@ -36,15 +36,24 @@ Pasada única ganancia+pico (pico post-ganancia, rampa escalar igual que antes) 
 
 ## P1 — Editor: `O(documento)` por tecla
 
-### 4. Autoindent re-lexea el documento entero
+### 4. Autoindent re-lexea el documento entero ✅ Implementado (26-dic-2026)
+Las tres consultas del objeto (`indent_level_at_hl`, `indent_for_line_hl`, `indent_levels_for_range_hl`) caminan el cache por línea de `Highlight` en vez de `lex_document(text)`; las versiones de texto quedan para los tests. Equivalencia pinneada en `indent_test` (321 checks). Gate `editor_test` + `make -C external test` verdes, bundle reinstalado.
+
+`sc_indent.cpp:160,180` (estado original):
 `sc_indent.cpp:160,180` (`indent_level_at_offset`, `indent_for_line_at_offset`): cada `⏎` y cada `)`/`]`/`}` llama a `lex_document(text)` — `sc_lexer.cpp:660`, que hace `text.substr()` por línea y construye **todos** los tokens del documento. Y `indent_level_at_offset` además copia la línea con `text.substr()` para `lex_state_at`.
 
 El highlight ya tiene la infraestructura incremental (`Highlight::ensure` con `stateIn`/`stateOut` por línea). **Propuesta:** usar el `stateIn` de la línea del caret desde el cache de highlight y lexear solo desde ahí, o cachear `DocumentTokens` por `revision()` invalidando solo el sufijo. `indent_levels_for_range` ya hace una sola pasada; su problema es que `lex_document` parte de la línea 0 en vez de `firstLine`.
 
-### 5. `Completer::sync` reescribe el pool desde el documento completo
+### 5. `Completer::sync` reescribe el pool desde el documento completo ✅ Implementado (26-dic-2026)
+`scmax_compl_refresh` gatea con `Completer::prefix_ok` (prefijo ≥ `min_prefix`) antes del `sync`; la lista de métodos del receptor ya solo se reconstruye al cambiar el receptor. Gate `editor_test` + `make -C external test` verdes, bundle reinstalado.
+
+`sc_complete.cpp:53` (estado original):
 `sc_complete.cpp:53`: en cada tecla imprimible, `scmax_compl_refresh` (`scmax.cpp:3347`) → `sync` recorre todo el texto con `std::map` (asignaciones por palabra) y reconstruye `mNames`/`mEnvvars`/`mSymbols`. La guarda es solo `revision`. Si `sync` corre antes de verificar `min_prefix` (3), se paga el costo completo incluso con `S` escrito. **Propuesta:** gatear `sync`/`suggest` por prefijo ≥ 3 y por sesión abierta; cachear la lista de métodos del receptor mientras no cambie el texto tras el punto.
 
-### 6. `WrapCache::ensure` relayoutea todo al cambiar la revisión
+### 6. `WrapCache::ensure` relayoutea todo al cambiar la revisión ✅ Implementado (26-dic-2026)
+`WrapCache::invalidate_from` (mismo sitio que `Highlight::invalidate_from` en `scmax_after_key`) relayoutea solo el sufijo desde la primera línea editada; sin hint, `ensure` cae a relayout completo. Pinneado en `wrap_test` (86 checks). Gate `editor_test` + `make -C external test` verdes, bundle reinstalado.
+
+`sc_wrap.cpp:109` (estado original):
 `sc_wrap.cpp:109`: cualquier edición invalida el cache y re-calcula `layout()` para **todas** las líneas, aunque solo cambió una. El highlight ya hace esto bien (`invalidate_from`). **Propuesta:** relayout desde la primera línea editada y recalcular `mFirstRow` solo en el sufijo.
 
 ### 7. `Buffer::ensure_lines` rescanea todo tras cada edición

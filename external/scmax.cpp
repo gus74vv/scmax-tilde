@@ -3253,7 +3253,9 @@ static void scmax_caret_visible(t_scmax *x) {
  * caret visible. Cheap: `invalidate_from` is O(1) and the relexing is lazy. */
 static void scmax_after_key(t_scmax *x, int line_before) {
 	const int line_after = x->buf->line_of_offset(x->buf->caret());
-	x->hl.invalidate_from(line_before < line_after ? line_before : line_after);
+	const int first = line_before < line_after ? line_before : line_after;
+	x->hl.invalidate_from(first);
+	x->wraps.invalidate_from(first);
 	scmax_caret_visible(x);
 }
 
@@ -3371,6 +3373,14 @@ static bool scmax_compl_refresh(t_scmax *x, int cycle, int min_prefix) {
 		} else {
 			x->completer->clear_external();
 		}
+	}
+	/* Below the threshold there is nothing to suggest (`suggest` would say so
+	 * anyway): do not pay the full document scan of `sync` for it. The pool
+	 * stays stale until a keystroke reaches `min_prefix`, which is when it
+	 * matters. */
+	if (!sc_code::Completer::prefix_ok(text, x->buf->caret(), min_prefix)) {
+		scmax_compl_close(x);
+		return false;
 	}
 	x->completer->sync(text, x->buf->revision());
 
@@ -4228,7 +4238,8 @@ static long scmax_key(t_scmax *x, t_object *patcherview, long keycode, long modi
 			/* Autoindent with the IDE engine (`sc_indent` port): the level comes from
 			 * the nesting of the line up to the caret, with the IDE rules (a `(` in
 			 * column 0 does not add a level, etc. — see sc_indent.h). */
-			const int level = sc_code::indent_level_at_offset(buf.text(), buf.caret());
+			const int level = sc_code::indent_level_at_hl(
+				x->hl, buf, buf.line_of_offset(buf.caret()), buf.col_of_offset(buf.caret()));
 			buf.insert_newline(sc_code::indent_string(level, (int)x->tabwidth));
 			break;
 		}
@@ -4358,7 +4369,7 @@ static long scmax_key(t_scmax *x, t_object *patcherview, long keycode, long modi
 				buf.outdent_range(first, last, (int)x->tabwidth);
 			} else {
 				const std::vector<sc_code::LineIndent> levels =
-					sc_code::indent_levels_for_range(buf.text(), first, last);
+					sc_code::indent_levels_for_range_hl(x->hl, buf, first, last);
 				std::vector<std::string> indents;
 				for (size_t i = 0; i < levels.size(); ++i) {
 					if (levels[i].apply) {
@@ -4415,7 +4426,7 @@ static long scmax_key(t_scmax *x, t_object *patcherview, long keycode, long modi
 			const int line = buf.line_of_offset(buf.caret());
 			/* Port of insertMatchingTokens L400 with the indent() exceptions
 			 * (multi-line comment / start of comment ⇒ no reindent). */
-			const sc_code::LineIndent li = sc_code::indent_for_line_at_offset(buf.text(), buf.caret());
+			const sc_code::LineIndent li = sc_code::indent_for_line_hl(x->hl, buf, line);
 			if (li.apply)
 				buf.reindent_line(line, sc_code::indent_string(li.level, (int)x->tabwidth));
 		}

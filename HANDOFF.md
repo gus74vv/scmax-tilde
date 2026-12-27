@@ -230,8 +230,15 @@ P0-1 (tope 32 paquetes / 64 KB en `drainOsc`, `Sc3Engine.cpp`) y P0-3
 — gate `make -C external test` verde, bundle reinstalado y gate de bundle
 verde; marcados ✅ en el review. **P0 cerrado**: P0-2 (`copyToHistory`) medido 26-dic-2026 y descartado
 (doble escritura 0.80 µs/bloque vs 0.40 µs única = 0.03% del presupuesto;
-evidencia en el review). Pendiente: P1 (editor: indent/completado/wrap/buffer;
-motor: `statusLight`, polling del worker, backpressure de evals), luego P2
+evidencia en el review). **Lote P1-editor 4/5/6 hecho (26-dic-2026)**: indent desde el cache de
+`Highlight` (variantes `_hl` en `sc_indent`, equivalencia pinneada en
+`indent_test`), gate de `sync` por `Completer::prefix_ok` en
+`scmax_compl_refresh`, `WrapCache` incremental con `invalidate_from`
+(auto-recupera a relayout completo sin hint). Gate `editor_test` +
+`make -C external test` + bundle verdes; marcados ✅ en el review.
+Pendiente: P1-7/8 (editor: `Buffer::ensure_lines`/undo, `scmax_index_refresh`
+en paint), P1 motor (9/10/11: `statusLight`, polling del worker, backpressure
+de evals), luego P2
 (verificación de `tools/gen_scmax.py`, objetos `.o` en `external/Makefile`).
 Al cerrar cada lote, marcar el hallazgo como implementado en el propio
 `docs/OPTIMIZATION-REVIEW.md`.
