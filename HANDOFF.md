@@ -286,7 +286,7 @@ evidencia en el review). **Lote P1-editor 4/5/6 hecho (26-dic-2026)**: indent de
 **P1-8 hecho (26-dic-2026)**: barrera de 1 Hz en `scmax_index_refresh`
 (`index_check_ms`) + chequeo explícito en `scmax_strip_tick`, vía
 `tools/gen_scmax.py`; gate `make -C external test` + binario + bundle verdes
-(verificación en Max pendiente). Al regenerar se detectó que P1-4/5/6 estaban
+(verificado en Max 27-dic-2026: el index se genera si no existe). Al regenerar se detectó que P1-4/5/6 estaban
 editados a mano en el generado: se portaron a `gen_scmax.py` (mismo diff
 final, regeneración sin regresión). **P1-11 hecho (26-dic-2026)**: backpressure en la cola de evals —
 `Impl::enqueueJob` con tope `kMaxPendingEvals = 32`, descarte del job
@@ -298,7 +298,7 @@ solo en transiciones de boot e `info`. Gates `make -C external test` +
 binario + bundle verdes. **P1-7 hecho (26-dic-2026)**: `splice_text`
 con `mLineStarts` incremental (dirty solo al cruzar `\n`) y undo por
 diffs de splices con coalescing por burst. Gates `make -C external test`
-(358 checks) + binario + bundle verdes. **P1-10 hecho (26-dic-2026)**: `tickLocked` + espera hasta `nextTime` con cap `kTickCapMs = 20` (el tick también drena OSC entrante: esperar sin timeout rompía 3 checks de `engine_test`); `evalSilent` ahora notifica. Gates `make -C external test` + binario + bundle verdes (verificación en Max pendiente). **P2 hecho (26-dic-2026)**: P2-12 — `tools/gen_scmax.py` con helpers
+(358 checks) + binario + bundle verdes. **P1-10 hecho (26-dic-2026)**: `tickLocked` + espera hasta `nextTime` con cap `kTickCapMs = 20` (el tick también drena OSC entrante: esperar sin timeout rompía 3 checks de `engine_test`); `evalSilent` ahora notifica. Gates `make -C external test` + binario + bundle verdes (verificado en Max 27-dic-2026: `fork`/`wait` en orden, `SynthDef.add` sync OK, blips con `doneAction`, eval durante la secuencia, `panic`/`info` OK). **P2 hecho (26-dic-2026)**: P2-12 — `tools/gen_scmax.py` con helpers
 `patch`/`patch_all` verificando el conteo en los 110 sitios, slice del
 engine anclado en la forward de `sc3_pump_start` y assert final real
 (exponiendo y corrigiendo 3 no-ops silenciosos: defines `SC_KEY_*`,
