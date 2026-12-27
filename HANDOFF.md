@@ -236,9 +236,14 @@ evidencia en el review). **Lote P1-editor 4/5/6 hecho (26-dic-2026)**: indent de
 `scmax_compl_refresh`, `WrapCache` incremental con `invalidate_from`
 (auto-recupera a relayout completo sin hint). Gate `editor_test` +
 `make -C external test` + bundle verdes; marcados ✅ en el review.
-Pendiente: P1-7/8 (editor: `Buffer::ensure_lines`/undo, `scmax_index_refresh`
-en paint), P1 motor (9/10/11: `statusLight`, polling del worker, backpressure
-de evals), luego P2
+**P1-8 hecho (26-dic-2026)**: barrera de 1 Hz en `scmax_index_refresh`
+(`index_check_ms`) + chequeo explícito en `scmax_strip_tick`, vía
+`tools/gen_scmax.py`; gate `make -C external test` + binario + bundle verdes
+(verificación en Max pendiente). Al regenerar se detectó que P1-4/5/6 estaban
+editados a mano en el generado: se portaron a `gen_scmax.py` (mismo diff
+final, regeneración sin regresión). Pendiente: P1-7 (editor:
+`Buffer::ensure_lines`/undo), P1 motor (9/10/11: `statusLight`, polling del
+worker, backpressure de evals), luego P2
 (verificación de `tools/gen_scmax.py`, objetos `.o` en `external/Makefile`).
 Al cerrar cada lote, marcar el hallazgo como implementado en el propio
 `docs/OPTIMIZATION-REVIEW.md`.

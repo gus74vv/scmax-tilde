@@ -257,6 +257,7 @@ typedef struct _sc_code {
 	long long index_size;
 	long index_warned;          /* the "never generated" notice goes once per object */
 	long index_auto_requested;  /* 1 once auto-generation was emitted (engine open) */
+	double index_check_ms;      /* last scmax_index_refresh stat (0 = never; 1 Hz throttle) */
 
 	/* --- S6c step 2b: the bottom bar ------------------------------ */
 	long callaid;               /* 1 = reserved bar with the signature (default 1) */	double bar_h;               /* bar height in px (0 = no bar, from scmax_bar_height) */
@@ -826,16 +827,20 @@ static void scmax_close(t_scmax *x)
 	scmax_note(x, "close: engine closed");
 }
 
+static void scmax_index_refresh(t_scmax *x); /* defined below: 1 Hz check from strip_tick */
+
 static void scmax_autostart_tick(t_scmax *x)
 {
 	if (x->autostart && !x->opened)
 		scmax_open(x);
 }
 
-/* 1 Hz: repaint so the title bar strip shows live World counters. */
+/* 1 Hz: index stamp check (throttled inside) + repaint so the title bar
+ * strip shows live World counters. */
 static void scmax_strip_tick(t_scmax *x)
 {
 	clock_fdelay(x->strip_clock, 1000.);
+	if (x->created) scmax_index_refresh(x);
 	if (x->titlebar && x->created) jbox_redraw((t_jbox *)x);
 }
 
@@ -2074,13 +2079,17 @@ static void scmax_snippets_msg(t_scmax *x, t_symbol *s, long argc, t_atom *argv)
 /**********************************************************************/
 
 /* S6c step 2b: the dump is read HERE, not by any message: generation is internal (scmax_index_refresh)
- * asynchronously and nothing in `sc_code` waits for it). The stamp is `stat`ed on every
- * paint — two syscalls, cheaper than a timer and it can never leave the bar stale —
+ * asynchronously and nothing in `sc_code` waits for it). The stamp is `stat`ed at most
+ * once per second (throttled by index_check_ms, shared by paint / completion / Tab) —
  * and the 1,16 MB file is parsed ONLY when mtime/size changed (once per regeneration,
  * `@callaid 0` costs nothing: no stat, no bar. */
 static void scmax_index_refresh(t_scmax *x) {
 	if (!x->callaid || !x->index)
 		return;
+	const double now = scmax_now_ms();
+	if (x->index_check_ms > 0. && now - x->index_check_ms < 1000.)
+		return; /* < 1 Hz: no stat */
+	x->index_check_ms = now;
 	const std::string path = scmax_index_path(x);
 	if (path.empty())
 		return;
@@ -2957,6 +2966,7 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv) {
 	x->index_size = -1;
 	x->index_warned = 0;
 	x->index_auto_requested = 0;
+	x->index_check_ms = 0.;
 	x->completer = new sc_code::Completer();
 	x->compl_open = 0;
 	x->compl_cycle = 0;

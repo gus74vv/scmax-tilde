@@ -59,8 +59,8 @@ El highlight ya tiene la infraestructura incremental (`Highlight::ensure` con `s
 ### 7. `Buffer::ensure_lines` rescanea todo tras cada edición
 `sc_buffer.cpp:102-115`: `mLinesDirty` tras cada inserción → la próxima consulta de línea reescanea `mText` completo. Y el undo guarda snapshots completos del texto (el header mismo lo reconoce: “copying the whole text 50 times”). **Propuesta (media):** mantener `mLineStarts` incremental al insertar/borrar (desplazar el sufijo del vector), y snapshots de undo como diffs (rango + texto viejo) en vez de copias completas. No propongo piece-table: sería reescribir el módulo que ya tiene 16 tests.
 
-### 8. `scmax_index_refresh` hace `stat` en **cada** paint
-`scmax.cpp:2078`, llamado desde `paint` (`scmax.cpp:3594`). El comentario dice “two syscalls, cheaper than a timer”, pero el paint corre en cada tecla y en el blink (cada 25 ms). **Propuesta:** mover el chequeo al `strip_clock` de 1 Hz o a un flag de “dirty”, y dejar el parseo solo cuando `mtime/size` cambian (eso ya está).
+### 8. `scmax_index_refresh` hace `stat` en **cada** paint ✅ Implementado (26-dic-2026)
+`scmax.cpp:2078`, llamado desde `paint` (`scmax.cpp:3594`). El comentario dice “two syscalls, cheaper than a timer”, pero el paint corre en cada tecla y en el blink (cada 25 ms). **Implementado** en `tools/gen_scmax.py`: barrera de 1 Hz dentro de `scmax_index_refresh` (`index_check_ms` + `scmax_now_ms` monótono, compartida por paint / completion / Tab / help) y chequeo explícito en `scmax_strip_tick` (1 Hz, con forward decl). El parseo sigue solo cuando `mtime/size` cambian. Gate `make -C external test` + binario + bundle (`check_bundle.sh --self-contained`) verdes. Verificación en Max pendiente (comportamiento idéntico salvo que un dump nuevo tarda ≤ 1 s en notarse).
 
 ---
 

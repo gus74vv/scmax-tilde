@@ -71,8 +71,50 @@ t = t.replace('#define SC_TITLE_TEXT "sclang"', '#define SC_TITLE_TEXT "SCLang"'
 # unlike sc_code which could only emit through the outlet). State field + init.
 t = t.replace("\tlong index_warned;          /* the \"never generated\" notice goes once per object */",
               "\tlong index_warned;          /* the \"never generated\" notice goes once per object */\n"
-              "\tlong index_auto_requested;  /* 1 once auto-generation was emitted (engine open) */")
-t = t.replace("\tx->index_warned = 0;", "\tx->index_warned = 0;\n\tx->index_auto_requested = 0;")
+              "\tlong index_auto_requested;  /* 1 once auto-generation was emitted (engine open) */\n"
+              "\tdouble index_check_ms;      /* last scmax_index_refresh stat (0 = never; 1 Hz throttle) */")
+t = t.replace("\tx->index_warned = 0;", "\tx->index_warned = 0;\n\tx->index_auto_requested = 0;\n\tx->index_check_ms = 0.;")
+# P1-8: throttle the stamp check to 1 Hz inside scmax_index_refresh so paint
+# (every keystroke / blink), completion and Tab share one stat per second;
+# the parse itself already only runs when mtime/size changed. The 1 Hz
+# strip_tick calls it explicitly, so idle instances still notice a new dump.
+t = t.replace(" * asynchronously and nothing in `sc_code` waits for it). The stamp is `stat`ed on every\n"
+              " * paint — two syscalls, cheaper than a timer and it can never leave the bar stale —\n"
+              " * and the 1,16 MB file is parsed ONLY when mtime/size changed (once per regeneration,",
+              " * asynchronously and nothing in `sc_code` waits for it). The stamp is `stat`ed at most\n"
+              " * once per second (throttled by index_check_ms, shared by paint / completion / Tab) —\n"
+              " * and the 1,16 MB file is parsed ONLY when mtime/size changed (once per regeneration,", 1)
+# (pre-rename: sc_code_ names here; the re.sub below makes them scmax_.)
+t = t.replace("static void sc_code_index_refresh(t_sc_code *x) {\n\tif (!x->callaid || !x->index)\n\t\treturn;",
+              "static void sc_code_index_refresh(t_sc_code *x) {\n\tif (!x->callaid || !x->index)\n\t\treturn;\n"
+              "\tconst double now = sc_code_now_ms();\n"
+              "\tif (x->index_check_ms > 0. && now - x->index_check_ms < 1000.)\n\t\treturn; /* < 1 Hz: no stat */\n"
+              "\tx->index_check_ms = now;", 1)
+assert 'index_check_ms' in t and 'now - x->index_check_ms < 1000.' in t, 'P1-8 throttle not wired'
+# P1-4/5/6 (dea0d43, previously hand-edited into the generated file):
+# keep them in the generator so regeneration does not lose them.
+# WrapCache: invalidate from the first touched line, like the highlight cache.
+t = t.replace("\tx->hl.invalidate_from(line_before < line_after ? line_before : line_after);",
+              "\tconst int first = line_before < line_after ? line_before : line_after;\n"
+              "\tx->hl.invalidate_from(first);\n\tx->wraps.invalidate_from(first);", 1)
+# Completion: below the prefix threshold, do not pay the full document scan of sync.
+t = t.replace("\tx->completer->sync(text, x->buf->revision());",
+              "\t/* Below the threshold there is nothing to suggest (`suggest` would say so\n"
+              "\t * anyway): do not pay the full document scan of `sync` for it. The pool\n"
+              "\t * stays stale until a keystroke reaches `min_prefix`, which is when it\n"
+              "\t * matters. */\n"
+              "\tif (!sc_code::Completer::prefix_ok(text, x->buf->caret(), min_prefix)) {\n"
+              "\t\tsc_code_compl_close(x);\n\t\treturn false;\n\t}\n"
+              "\tx->completer->sync(text, x->buf->revision());", 1)
+# Indent: read the Highlight cache instead of re-lexing the document.
+t = t.replace("const int level = sc_code::indent_level_at_offset(buf.text(), buf.caret());",
+              "const int level = sc_code::indent_level_at_hl(\n\t\t\t\tx->hl, buf, buf.line_of_offset(buf.caret()), buf.col_of_offset(buf.caret()));", 1)
+t = t.replace("sc_code::indent_levels_for_range(buf.text(), first, last)",
+              "sc_code::indent_levels_for_range_hl(x->hl, buf, first, last)", 1)
+t = t.replace("const sc_code::LineIndent li = sc_code::indent_for_line_at_offset(buf.text(), buf.caret());",
+              "const sc_code::LineIndent li = sc_code::indent_for_line_hl(x->hl, buf, line);", 1)
+assert 'x->wraps.invalidate_from(first)' in t and 'Completer::prefix_ok' in t, 'P1-5/6 not wired'
+assert 'indent_level_at_hl' in t and 'indent_levels_for_range_hl' in t and 'indent_for_line_hl' in t, 'P1-4 not wired'
 # In scmax_index_refresh: generate automatically when the file is missing and
 # the engine is open (once); keep the `index` message as manual override.
 t = t.replace("\t\t/* Never generated: ONE notice per object (the index is shared by the whole\n"
@@ -691,16 +733,20 @@ t = t.replace('long titlebar;              /* 1 = top strip with "sclang" (defau
               'long titlebar;              /* 1 = top strip with "sclang" (default 1) */\n\tlong autostart;             /* 1 = open the engine automatically after creation (default 0) */', 1)
 t = t.replace('\tt_clock *autowrite_clock;   /* debounce del autowrite */',
               '\tt_clock *autowrite_clock;   /* debounce del autowrite */\n\tt_clock *autostart_clock;   /* deferred @autostart open */\n\tt_clock *strip_clock;       /* 1 Hz title bar server strip refresh */', 1)
-t = t.replace('static void scmax_bang(t_scmax *x)', """static void scmax_autostart_tick(t_scmax *x)
+t = t.replace('static void scmax_bang(t_scmax *x)', """static void scmax_index_refresh(t_scmax *x); /* defined below: 1 Hz check from strip_tick */
+
+static void scmax_autostart_tick(t_scmax *x)
 {
 \tif (x->autostart && !x->opened)
 \t\tscmax_open(x);
 }
 
-/* 1 Hz: repaint so the title bar strip shows live World counters. */
+/* 1 Hz: index stamp check (throttled inside) + repaint so the title bar
+ * strip shows live World counters. */
 static void scmax_strip_tick(t_scmax *x)
 {
 \tclock_fdelay(x->strip_clock, 1000.);
+\tif (x->created) scmax_index_refresh(x);
 \tif (x->titlebar && x->created) jbox_redraw((t_jbox *)x);
 }
 
