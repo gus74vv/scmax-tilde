@@ -1104,7 +1104,8 @@ t = patch(t, """\t/* Click on the title bar: it does not move the caret (it is a
 \tif (pt.y < x->title_h)
 \t\treturn 0;""", """\t/* Engine state dot in the title bar's left margin (painted in
 \t * scmax_paint): click toggles open/close. The rest of the title bar
-\t * does not move the caret (it is a strip, not text). */
+\t * toggles @serverstatus (0 <-> 1) and does not move the caret
+\t * (it is a strip, not text). */
 \tif (x->title_h > 0. && pt.y < x->title_h) {
 \t\tconst double cx = PAD_X + 2. + 4., cy = x->title_h * 0.5, r = 6.;
 \t\tconst double ddx = pt.x - cx, ddy = pt.y - cy;
@@ -1116,7 +1117,16 @@ t = patch(t, """\t/* Click on the title bar: it does not move the caret (it is a
 \t\t\tif (x->created) jbox_redraw((t_jbox *)x);
 \t\t\treturn 1;
 \t\t}
-\t\treturn 0;
+\t\t/* Rest of the title bar (dot excluded above): toggle
+\t\t * @serverstatus. Default stays 0 (creation sets it); this
+\t\t * only flips the field, so a saved patch keeps the value. */
+\t\tx->serverstatus = x->serverstatus ? 0 : 1;
+\t\tif (x->created) {
+\t\t\tjbox_redraw((t_jbox *)x);
+\t\t\tif (((t_jbox *)x)->b_patcher)
+\t\t\t\tjpatcher_set_dirty(((t_jbox *)x)->b_patcher, 1);
+\t\t}
+\t\treturn 1;
 \t}""", 1)
 # Repaint on boot state transitions so the dot flips red -> green at ready.
 t = patch(t, """\t\tif (now != x->boot_seen) {
@@ -1129,11 +1139,13 @@ assert 'Engine state dot' in t
 
 # @serverstatus (default 0) only changes the title bar legend: live World
 # counters instead of "localhost:<port> (auto)" when ready. No extra bar,
-# no reserved height; the 1 Hz status_clock repaint keeps it fresh.
+# no reserved height; the 1 Hz status_clock repaint keeps it fresh. Clicking
+# the title bar (dot excluded) toggles it 0 <-> 1; the dot keeps open/close.
 
-# Cursor by zone: pointing hand on the engine dot, arrow on the rest of
-# the title bar, I-beam only over the text area. mouseenter alone only
-# fires on entry, so mousemove carries the same logic for zone changes.
+# Cursor by zone: pointing hand on the whole title bar (dot boots,
+# rest toggles @serverstatus), I-beam only over the text area.
+# mouseenter alone only fires on entry, so mousemove carries the same
+# logic for zone changes.
 t = patch(t, """static void scmax_mouseenter(t_scmax *x, t_object *patcherview, t_pt pt, long modifiers) {
 \t/* The cursor is set from a mouse event (that is when there is a view), same
 \t * as the SDK `uitester`. */
@@ -1145,7 +1157,7 @@ t = patch(t, """static void scmax_mouseenter(t_scmax *x, t_object *patcherview, 
 \t\tif (ddx * ddx + ddy * ddy <= r * r)
 \t\t\tjmouse_setcursor(patcherview, (t_object *)x, JMOUSE_CURSOR_POINTINGHAND);
 \t\telse
-\t\t\tjmouse_setcursor(patcherview, (t_object *)x, JMOUSE_CURSOR_ARROW);
+\t\t\tjmouse_setcursor(patcherview, (t_object *)x, JMOUSE_CURSOR_POINTINGHAND);
 \t\treturn;
 \t}
 \tjmouse_setcursor(patcherview, (t_object *)x, JMOUSE_CURSOR_IBEAM);

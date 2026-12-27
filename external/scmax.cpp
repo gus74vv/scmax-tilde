@@ -4707,7 +4707,7 @@ static void scmax_set_cursor(t_scmax *x, t_object *patcherview, t_pt pt) {
 		if (ddx * ddx + ddy * ddy <= r * r)
 			jmouse_setcursor(patcherview, (t_object *)x, JMOUSE_CURSOR_POINTINGHAND);
 		else
-			jmouse_setcursor(patcherview, (t_object *)x, JMOUSE_CURSOR_ARROW);
+			jmouse_setcursor(patcherview, (t_object *)x, JMOUSE_CURSOR_POINTINGHAND);
 		return;
 	}
 	jmouse_setcursor(patcherview, (t_object *)x, JMOUSE_CURSOR_IBEAM);
@@ -4748,7 +4748,8 @@ static long scmax_mousedown(t_scmax *x, t_object *patcherview, t_pt pt, long mod
 
 	/* Engine state dot in the title bar's left margin (painted in
 	 * scmax_paint): click toggles open/close. The rest of the title bar
-	 * does not move the caret (it is a strip, not text). */
+	 * toggles @serverstatus (0 <-> 1) and does not move the caret
+	 * (it is a strip, not text). */
 	if (x->title_h > 0. && pt.y < x->title_h) {
 		const double cx = PAD_X + 2. + 4., cy = x->title_h * 0.5, r = 6.;
 		const double ddx = pt.x - cx, ddy = pt.y - cy;
@@ -4760,7 +4761,16 @@ static long scmax_mousedown(t_scmax *x, t_object *patcherview, t_pt pt, long mod
 			if (x->created) jbox_redraw((t_jbox *)x);
 			return 1;
 		}
-		return 0;
+		/* Rest of the title bar (dot excluded above): toggle
+		 * @serverstatus. Default stays 0 (creation sets it); this
+		 * only flips the field, so a saved patch keeps the value. */
+		x->serverstatus = x->serverstatus ? 0 : 1;
+		if (x->created) {
+			jbox_redraw((t_jbox *)x);
+			if (((t_jbox *)x)->b_patcher)
+				jpatcher_set_dirty(((t_jbox *)x)->b_patcher, 1);
+		}
+		return 1;
 	}
 
 	/* Click on the bar: grabs the thumb (or jumps to the position) and does NOT
