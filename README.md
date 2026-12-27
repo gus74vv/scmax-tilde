@@ -154,6 +154,8 @@ still wins).
 * **Inlet 1 — messages.** Call a signal inlet *after* the message inlet; see `@ins`.
 * **Inlets 2 … N+1 — audio input** (only with `@ins N`). `SoundIn.ar(i)` reads inlet `i`.
 * **Audio outlet — one `multichannelsignal`** expanded to the channel count.
+  Patch it to `mc.dac~` to play all channels, or to `mc.unpack~` to split
+  it into one signal outlet per channel for further processing.
 * **`error` outlet** (red): engine failures.
 * **`post` outlet**: the SC console (polls, warnings, `post` output).
 
