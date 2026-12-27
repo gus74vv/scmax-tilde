@@ -3168,7 +3168,8 @@ static int scmax_digits(int n) {
 static double scmax_gutter_width(t_scmax *x) {
 	if (!x->linenumbers || x->char_w <= 0.)
 		return 0.;
-	return (double)scmax_digits(x->buf->line_count()) * x->char_w + GUTTER_GAP;
+	const int digits = scmax_digits(x->buf->line_count());
+	return (double)(digits < 4 ? 4 : digits) * x->char_w + GUTTER_GAP; /* min 4 digits */
 }
 
 /* x where the TEXT starts: the gutter shifts the column, NOT the scroll (the wheel and

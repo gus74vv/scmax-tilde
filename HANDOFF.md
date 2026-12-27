@@ -221,6 +221,19 @@ leyenda pasa a métricas al bootear (y sin bar inferior), `scsynth off` en
 off. **Cierre 27-dic-2026**: sesión cerrada en `master` limpio; próximo paso
 concreto: esa verificación en Max.
 
+## Gutter mínimo de 4 dígitos (27-dic-2026)
+
+La title bar (`scsynth off`, etc.) arranca en `gutter_w`, que con 1 línea
+reservaba solo 1 dígito: quedaba pegada al dot rojo. `scmax_gutter_width`
+(`tools/gen_scmax.py`) ahora reserva un mínimo de 4 dígitos
+(`digits < 4 ? 4 : digits`), así el texto de la title bar, los números
+(right-aligned) y la columna de texto quedan alineados en una columna de
+4 dígitos desde la creación, sin que el gutter crezca al pasar de 9/99
+líneas. Binario + `make -C external test` + bundle instalados y gate
+`check_bundle.sh --self-contained` verdes. **Verificación visual en Max
+pendiente**: crear un `[scmax~]` y comprobar que `scsynth off` queda
+~3 `char_w` a la derecha del dot.
+
 ## Próximos pasos (en orden)
 
 1. **Probar en Max** (patch nuevo, sin `sc3~`/`sc_code`): [HECHO — ver Estado]

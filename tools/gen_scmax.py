@@ -181,6 +181,21 @@ t = patch(t, "\t\tif (!x->index_warned) {\n"
               "\t\t\tobject_post((t_object *)x, \"call aid: no index yet — open the engine to write %s\", path.c_str());\n"
               "\t\t}")
 
+# Gutter: reserve room for up to 4 line-number digits (minimum), so a
+# fresh box already gives the title bar's state text (drawn at gutter_w)
+# and the text column a 4-digit margin, instead of the gutter growing
+# as lines are added. (pre-rename: sc_code_ names.)
+t = patch(t, """static double sc_code_gutter_width(t_sc_code *x) {
+	if (!x->linenumbers || x->char_w <= 0.)
+		return 0.;
+	return (double)sc_code_digits(x->buf->line_count()) * x->char_w + GUTTER_GAP;
+}""", """static double sc_code_gutter_width(t_sc_code *x) {
+	if (!x->linenumbers || x->char_w <= 0.)
+		return 0.;
+	const int digits = sc_code_digits(x->buf->line_count());
+	return (double)(digits < 4 ? 4 : digits) * x->char_w + GUTTER_GAP; /* min 4 digits */
+}""", 1)
+
 # Includes for the engine half.
 t = patch(t, '#include "jgraphics.h"',
               '#include "jgraphics.h"\n#include "z_dsp.h" /* dsp64 for a jbox: t_pxjbox */\n\n'
