@@ -1,0 +1,80 @@
+# Revisión crítica — `external/` como unidad independiente
+
+**No cambié nada.** Solo lectura vía `codemode`. El `git status` estaba limpio. A continuación, hallazgos ordenados por impacto. La premisa “así viene de `sc3~`” no la uso como justificación: si algo cuesta, cuesta igual aquí.
+
+## Veredicto general
+
+La arquitectura de fondo es sólida: `World` compartido, `try_lock` en audio, `hist` con doble escritura, `Highlight` incremental, paint solo de filas visibles, `evalWithSetup` atómico. Los problemas están en **tres cuellos de botella medibles**: (1) trabajo `O(documento)` por tecla en el editor, (2) un `recvfrom` sin presupuesto en el hilo de audio, y (3) `tools/gen_scmax.py` como ~100 `.replace()` sin verificar.
+
+---
+
+## P0 — Hilo de audio (`Sc3Engine.cpp`, `scmax_perform64`)
+
+### 1. `drainOsc()` sin presupuesto por bloque
+`Sc3Engine.cpp:686-705`: `for(;;) recvfrom(...)` hasta que el socket está vacío, llamado desde `advanceLocked()` en cada bloque de audio. Una ráfaga de UDP (o un cliente que inunde el puerto) hace un bloque de audio arbitrariamente largo: xruns garantizados. El `char buf[65536]` en stack es menor; lo grave es la ausencia de límite.
+
+**Propuesta:** tope de paquetes/bytes por `advanceLocked` (p. ej. 32 paquetes o 64 KB); lo que quede se drena en el siguiente bloque. Mismo criterio que ya aplica `pumpWhenIdle` con su `budgetMs` — el audio debería tener el suyo.
+
+### 2. `copyToHistory()` escribe cada bus dos veces bajo `copyMtx`
+`Sc3Engine.cpp:838-860`: por bloque, para `served` buses (hasta 64), hace `memcpy` + `memset` + segundo `memcpy` a `+histFrames`, todo con `copyMtx` tomado. Eso bloquea a `pullChunk` (que lee `hist`) durante la escritura completa, y duplica el trabajo.
+
+La doble escritura existe para que cualquier ventana de `histFrames` sea contigua. La alternativa: escritura única y, en `pullChunk`, copiar en dos tramos cuando la ventana cruza el borde del anillo. Mueve el costo del path de escritura (bajo lock, por bloque) al path de lectura (por instancia, sin lock si se hace fuera de `copyMtx`). **Propuesta:** medir primero con `multi_test`; si el lock se acorta, vale.
+
+### 3. `perform64`: dos pasadas completas por bloque
+`scmax.cpp:1365-1409`: tras `pull`, un bucle aplica la rampa de ganancia y **otro** bucle independiente calcula el pico (`outPeak`). Ambos recorren `nch × sampleframes`. Además, si `pull` falló y se hizo `memset` a cero, igual se recorren los buffers multiplicando ceros.
+
+**Propuesta:** una sola pasada ganancia+pico, y saltar el trabajo cuando `!ok`. Es un cambio de ~10 líneas, riesgo bajo, ganancia cierta en cada bloque.
+
+---
+
+## P1 — Editor: `O(documento)` por tecla
+
+### 4. Autoindent re-lexea el documento entero
+`sc_indent.cpp:160,180` (`indent_level_at_offset`, `indent_for_line_at_offset`): cada `⏎` y cada `)`/`]`/`}` llama a `lex_document(text)` — `sc_lexer.cpp:660`, que hace `text.substr()` por línea y construye **todos** los tokens del documento. Y `indent_level_at_offset` además copia la línea con `text.substr()` para `lex_state_at`.
+
+El highlight ya tiene la infraestructura incremental (`Highlight::ensure` con `stateIn`/`stateOut` por línea). **Propuesta:** usar el `stateIn` de la línea del caret desde el cache de highlight y lexear solo desde ahí, o cachear `DocumentTokens` por `revision()` invalidando solo el sufijo. `indent_levels_for_range` ya hace una sola pasada; su problema es que `lex_document` parte de la línea 0 en vez de `firstLine`.
+
+### 5. `Completer::sync` reescribe el pool desde el documento completo
+`sc_complete.cpp:53`: en cada tecla imprimible, `scmax_compl_refresh` (`scmax.cpp:3347`) → `sync` recorre todo el texto con `std::map` (asignaciones por palabra) y reconstruye `mNames`/`mEnvvars`/`mSymbols`. La guarda es solo `revision`. Si `sync` corre antes de verificar `min_prefix` (3), se paga el costo completo incluso con `S` escrito. **Propuesta:** gatear `sync`/`suggest` por prefijo ≥ 3 y por sesión abierta; cachear la lista de métodos del receptor mientras no cambie el texto tras el punto.
+
+### 6. `WrapCache::ensure` relayoutea todo al cambiar la revisión
+`sc_wrap.cpp:109`: cualquier edición invalida el cache y re-calcula `layout()` para **todas** las líneas, aunque solo cambió una. El highlight ya hace esto bien (`invalidate_from`). **Propuesta:** relayout desde la primera línea editada y recalcular `mFirstRow` solo en el sufijo.
+
+### 7. `Buffer::ensure_lines` rescanea todo tras cada edición
+`sc_buffer.cpp:102-115`: `mLinesDirty` tras cada inserción → la próxima consulta de línea reescanea `mText` completo. Y el undo guarda snapshots completos del texto (el header mismo lo reconoce: “copying the whole text 50 times”). **Propuesta (media):** mantener `mLineStarts` incremental al insertar/borrar (desplazar el sufijo del vector), y snapshots de undo como diffs (rango + texto viejo) en vez de copias completas. No propongo piece-table: sería reescribir el módulo que ya tiene 16 tests.
+
+### 8. `scmax_index_refresh` hace `stat` en **cada** paint
+`scmax.cpp:2078`, llamado desde `paint` (`scmax.cpp:3594`). El comentario dice “two syscalls, cheaper than a timer”, pero el paint corre en cada tecla y en el blink (cada 25 ms). **Propuesta:** mover el chequeo al `strip_clock` de 1 Hz o a un flag de “dirty”, y dejar el parseo solo cuando `mtime/size` cambian (eso ya está).
+
+---
+
+## P1 — Motor / hilo principal
+
+### 9. `scmax_flush` copia todo `Sc3EngineStatus` cada 100 ms, por instancia
+`scmax.cpp:1208` → `Sc3Engine::status()` (`Sc3Engine.cpp:1691`) copia el struct completo (strings incluidos) bajo `outMtx`, y con N instancias son N copias por ciclo. **Propuesta:** un `statusLight()` solo con atómicos (ready/booting/failed/busyMs) para el flush y el strip; el `status()` completo solo en transiciones de boot y en `info`.
+
+### 10. El worker hace polling cada 2 ms y llama `tick()` en vacío
+`Sc3Engine.cpp:1483-1505`: `cv.wait_for(..., 2ms)` + `client->tick()` en cada iteración, aunque no haya jobs. Eso es ~500 `tick()`/s en idle. **Propuesta:** medir qué hace `tick()` en idle; si no procesa nada sin jobs, esperar sin timeout y solo hacer `tick()` tras un job (o tras el boot). Riesgo: si `tick()` alimenta algo periódico, hay que dejarlo explícito.
+
+### 11. Cola de evals sin backpressure
+`Sc3Engine::eval*` (`Sc3Engine.cpp:1726-1760`) hace `push_back` sin límite. Si un eval se cuelga (el caso `stuck` que ya detectan), el usuario puede encolar decenas de evals que se ejecutarán en secuencia cuando —si— vuelva. **Propuesta:** tope de jobs pendientes (p. ej. 32) con descarte + aviso en `error`, coherente con el watchdog existente.
+
+---
+
+## P2 — Generación y build (mantenibilidad, no runtime)
+
+### 12. `gen_scmax.py`: ~100 `.replace()` sin verificación
+Solo 49 `assert` para ~100 reemplazos; varios `t.replace(...)` sin `count` ni chequeo posterior. Si `../sc` cambia un espacio, el generador produce un `scmax.cpp` que compila pero sin la feature. Peores: el corte del engine arranca en `engine_src[129:]` (línea mágica 130, aunque el final sí está anclado en `sc3_new`), y el assert final `assert "sc3_tilde" not in ... or True` es un no-op. **Propuesta:** helper `patch(t, old, new, count=1)` que falle si el patrón no aparece exactamente `count` veces, aplicado a todos los sitios; anclar el inicio del slice en la declaración forward de la pump.
+
+### 13. Build monolítico
+`external/Makefile`: una sola invocación `c++` con todos los `CORE_SRC` + `scmax.cpp` + `Sc3Engine.cpp` + `.mm`. Cualquier cambio recompila todo (y `scmax.cpp` solo ya son 4816 líneas en un TU). **Propuesta:** reglas de objetos `.o` con dependencia de headers (el `$(BIN)` ya depende de ellos, pero no hay objetos intermedios). Sin cambiar el código generado.
+
+---
+
+## Lo que **no** tocaría
+
+`try_lock` en audio/pump, `status()` con guarda de booting (evita leer strings a mitad de escritura), `evalWithSetup` en job atómico, `Highlight::ensure` incremental, paint limitado a filas visibles, y el diseño de `hist` (el problema es el doble `memcpy`, no el concepto). `scmax_pump_tick` con presupuesto de 4 ms y detección de DSP por objeto es correcto.
+
+---
+
+**Prioridad sugerida si aprobás algo:** P0-1 (tope de `drainOsc`) y P0-3 (pasada única) son cambios pequeños y verificables con `make -C external test`; P1-4/5/6 son el mayor retorno en uso real del editor. Decime qué lote querés y lo implemento con tests antes/después — sin tocar nada hasta tu OK.

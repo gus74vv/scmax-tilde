@@ -222,6 +222,16 @@ raro en Max.) Solo nombres limpios, sin variantes “for Powerline”.
    al mover el caret). `object_attr_touch` no sirve para esto; el texto
    vive en el diccionario de `jsave`, no en un atributo.
 
+6. **Revisión crítica de optimización** (26-dic-2026): hallazgos P0/P1/P2
+documentados en `docs/OPTIMIZATION-REVIEW.md`, **ninguno implementado**.
+Abordar por sesiones por lote, con consentimiento explícito por lote:
+P0 primero (tope de `drainOsc` en `Sc3Engine.cpp`, pasada única
+ganancia+pico en `scmax_perform64`), luego P1 (editor: indent/completado/
+wrap/buffer; motor: `statusLight`, polling del worker, backpressure de
+evals), luego P2 (verificación de `tools/gen_scmax.py`, objetos `.o` en
+`external/Makefile`). Al cerrar cada lote, marcar el hallazgo como
+implementado en el propio `docs/OPTIMIZATION-REVIEW.md`.
+
 ## Reglas duras
 
 - **`../sc` no se toca.** Es la referencia y lo que funciona. Todo cambio va
@@ -241,6 +251,7 @@ raro en Max.) Solo nombres limpios, sin variantes “for Powerline”.
 | `docs/SPIKE.md` | Cómo se hizo el merge, qué cambió, limitaciones |
 | `docs/PROVENANCE.md` | De dónde salió cada fuente (snapshot de `../sc`) |
 | `AGENTS.md` | Reglas para agentes/sesiones futuras en este repo |
+| `docs/OPTIMIZATION-REVIEW.md` | Revisión crítica de optimización (P0/P1/P2), pendiente de implementar por lotes |
 
 ## Compactación (pi-vcc)
 
