@@ -618,6 +618,7 @@ struct Sc3Engine::Impl {
 	std::atomic<long> synthdefs {0};
 	std::atomic<double> cpuAvg {0.0};
 	std::atomic<double> cpuPeak {0.0};
+	std::atomic<double> sampleRate {0.0}; // mirror of st.sampleRate (set once at boot)
 	// 3.3: World time accounting. Updated on every advance (audio or pump) so
 	// that, when the DSP is switched off, the pump knows how far behind it is and
 	// does not jump.
@@ -1365,6 +1366,7 @@ struct Sc3Engine::Impl {
 		}
 
 		st.sampleRate = sr;
+		sampleRate.store(sr);
 		st.bufLength = w->mBufLength;
 		st.worldBuses = w->mNumAudioBusChannels;
 		// 3.5: shared history for the audio cursors (buses 0..63).
@@ -1759,6 +1761,27 @@ Sc3EngineStatus Sc3Engine::status() const
 	st.busyMs = evalBusyMs();
 	st.stuck = evalStuck();
 	return st;
+}
+
+Sc3EngineStatusLight Sc3Engine::statusLight() const
+{
+	Impl &s = *m;
+	const int boot = s.state.load();
+	Sc3EngineStatusLight lt;
+	lt.ready = (boot == kBootReady);
+	lt.booting = (boot == kBootBooting);
+	lt.failed = (boot == kBootFailed);
+	lt.bootMs = s.bootMs.load();
+	lt.sampleRate = s.sampleRate.load();
+	lt.numUnits = s.units.load();
+	lt.numGraphs = s.graphs.load();
+	lt.numGroups = s.groups.load();
+	lt.numSynthDefs = s.synthdefs.load();
+	lt.avgCPU = s.cpuAvg.load(std::memory_order_relaxed);
+	lt.peakCPU = s.cpuPeak.load(std::memory_order_relaxed);
+	lt.busyMs = evalBusyMs();
+	lt.stuck = evalStuck();
+	return lt;
 }
 
 void Sc3Engine::eval(const std::string &code)

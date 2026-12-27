@@ -66,8 +66,8 @@ El highlight ya tiene la infraestructura incremental (`Highlight::ensure` con `s
 
 ## P1 — Motor / hilo principal
 
-### 9. `scmax_flush` copia todo `Sc3EngineStatus` cada 100 ms, por instancia
-`scmax.cpp:1208` → `Sc3Engine::status()` (`Sc3Engine.cpp:1691`) copia el struct completo (strings incluidos) bajo `outMtx`, y con N instancias son N copias por ciclo. **Propuesta:** un `statusLight()` solo con atómicos (ready/booting/failed/busyMs) para el flush y el strip; el `status()` completo solo en transiciones de boot y en `info`.
+### 9. `scmax_flush` copia todo `Sc3EngineStatus` cada 100 ms, por instancia ✅ Implementado (26-dic-2026)
+`scmax.cpp:1208` → `Sc3Engine::status()` (`Sc3Engine.cpp:1691`) copiaba el struct completo (strings incluidos) bajo `outMtx`, y con N instancias son N copias por ciclo. **Implementado:** `Sc3EngineStatusLight`/`statusLight()` solo con atómicos (ready/booting/failed/bootMs/sampleRate/contadores/CPU/busyMs/stuck; espejo atómico de `sampleRate` fijado en `bootSequence`). El strip de paint y el chequeo de transición + watchdog de `scmax_flush` usan la versión light; el `status()` completo se pide una sola vez dentro del bloque de transición (versionNote/error/degradeReport) y en `info`/`scmax_report_status`. Test headless en `engine_test`: `statusLight()` espeja `status()` en los campos atómicos al estar ready. Gates `make -C external test` + binario + bundle (`check_bundle.sh --self-contained`) verdes.
 
 ### 10. El worker hace polling cada 2 ms y llama `tick()` en vacío
 `Sc3Engine.cpp:1483-1505`: `cv.wait_for(..., 2ms)` + `client->tick()` en cada iteración, aunque no haya jobs. Eso es ~500 `tick()`/s en idle. **Propuesta:** medir qué hace `tick()` en idle; si no procesa nada sin jobs, esperar sin timeout y solo hacer `tick()` tras un job (o tras el boot). Riesgo: si `tick()` alimenta algo periódico, hay que dejarlo explícito.

@@ -245,8 +245,10 @@ final, regeneración sin regresión). **P1-11 hecho (26-dic-2026)**: backpressur
 `Impl::enqueueJob` con tope `kMaxPendingEvals = 32`, descarte del job
 nuevo + aviso en `err` y contador `droppedEvals()`; test headless de flood
 de 400 en `engine_test`. Gates `make -C external test` + binario + bundle
-verdes. Pendiente: P1-7 (editor: `Buffer::ensure_lines`/undo), P1 motor
-9/10 (`statusLight`, polling del worker), luego P2
+verdes. **P1-9 hecho (26-dic-2026)**: `statusLight()` atómico-only para el
+strip de paint y el chequeo/watchdog de `scmax_flush`; `status()` completo
+solo en transiciones de boot e `info`. Gates `make -C external test` +
+binario + bundle verdes. Pendiente: P1-7 (editor: `Buffer::ensure_lines`/undo), P1-10 (polling del worker), luego P2
 (verificación de `tools/gen_scmax.py`, objetos `.o` en `external/Makefile`).
 Al cerrar cada lote, marcar el hallazgo como implementado en el propio
 `docs/OPTIMIZATION-REVIEW.md`.

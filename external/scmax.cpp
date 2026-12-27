@@ -1230,11 +1230,11 @@ static void scmax_flush(t_scmax *x)
 		// reported, on the main thread and after draining the startup posts (so
 		// the order in the console matches SC's).
 		Sc3Engine &eng = Sc3Engine::instance();
-		Sc3EngineStatus st = eng.status();
-		const int now = st.ready ? 2 : (st.failed ? 3 : (st.booting ? 1 : 0));
+		const Sc3EngineStatusLight lt = eng.statusLight();
+		const int now = lt.ready ? 2 : (lt.failed ? 3 : (lt.booting ? 1 : 0));
 		if (now != x->boot_seen) {
+			Sc3EngineStatus st = eng.status(); /* full status: once per transition */
 			x->boot_seen = now;
-			if (x->created) jbox_redraw((t_jbox *)x); /* engine dot: red -> green */
 			if (now == 2) {
 				scmax_post(x, "open: boot ready in %ld ms", st.bootMs);
 				scmax_report_status(x);
@@ -1270,18 +1270,18 @@ static void scmax_flush(t_scmax *x)
 		   interrupted (the embedded client has no SIGINT/hook), so the least we owe
 		   the user is to SAY it — once per eval — instead of looking dead while sclang
 		   burns memory. */
-		if (st.stuck) {
+		if (lt.stuck) {
 			if (!x->stuck_warned) {
 				x->stuck_warned = 1;
 				std::string msg =
-				    "eval has been running for " + std::to_string(st.busyMs / 1000) +
+				    "eval has been running for " + std::to_string(lt.busyMs / 1000) +
 				    " s and has not returned: sclang CANNOT be interrupted (the code is "
 				    "probably looping). Audio and the World still work, but new evals are "
 				    "dropped — restart Max. `info` shows busy=…";
 				object_error((t_object *)x, "scmax~: %s", msg.c_str());
 				scmax_emit(x, x->out_err, "error", msg.c_str());
 			}
-		} else if (st.busyMs == 0) {
+		} else if (lt.busyMs == 0) {
 			x->stuck_warned = 0;
 		}
 	} else {
@@ -3680,11 +3680,11 @@ static void scmax_paint(t_scmax *x, t_object *view) {
 			jgraphics_set_source_rgba(g, ready ? 0.35 : 0.9, ready ? 0.8 : 0.25, ready ? 0.35 : 0.2, 1.);
 			jgraphics_fill(g);
 		}
-		/* Server strip: live World counters from Sc3EngineStatus, refreshed by
+		/* Server strip: live World counters from Sc3EngineStatusLight, refreshed by
 		 * scmax_strip_tick (1 Hz). Centered between the dot and "SCLang";
 		 * segments drop from the right when the box is too narrow. */
 		{
-			const Sc3EngineStatus st = Sc3Engine::instance().status();
+			const Sc3EngineStatusLight st = Sc3Engine::instance().statusLight();
 			std::vector<std::string> parts;
 			if (st.ready) {
 				char cpu[32];

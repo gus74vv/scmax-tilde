@@ -140,6 +140,25 @@ struct Sc3EngineStatus {
 	std::string error;           // last boot error (empty if ok)
 };
 
+// Atomics-only snapshot for the periodic paths (flush every 100 ms, strip at
+// 1 Hz, per instance): no `outMtx`, no copy of `Sc3EngineStatus` (strings
+// included). `status()` stays the full snapshot, for transitions and `info`.
+struct Sc3EngineStatusLight {
+	bool ready = false;
+	bool booting = false;
+	bool failed = false;
+	long bootMs = 0;
+	double sampleRate = 0.0;
+	long numUnits = 0;
+	long numGraphs = 0;
+	long numGroups = 0;
+	long numSynthDefs = 0;
+	double avgCPU = 0.0;
+	double peakCPU = 0.0;
+	long busyMs = 0;
+	bool stuck = false;
+};
+
 // ------------------------------------------------------- 3.5: audio cursor
 // Read position of ONE instance (one `sc3~`) inside the single stream produced
 // by the World. The World advances by **absolute** sample position: the first
@@ -181,6 +200,7 @@ public:
 	bool isReady() const;
 	bool isBooting() const;
 	Sc3EngineStatus status() const;
+	Sc3EngineStatusLight statusLight() const; // atomics only; see above
 
 	// Diagnostics for `info`/`sc3~`: the boot state as a word (idle / booting /
 	// ready / failed) and how many evals are still waiting for the worker. A

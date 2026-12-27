@@ -51,6 +51,32 @@ engine = engine.replace(
     "\telse\n"
     "\t\tscmax_report_status(x);", 1)
 
+# P1-9: scmax_flush runs every 100 ms per instance. The transition check and
+# the stuck watchdog only need atomics; the full status() (outMtx + strings)
+# is fetched once, inside the transition block, for versionNote / error /
+# degradeReport. The watchdog then reads the light snapshot.
+_old = (
+    "\t\tSc3Engine &eng = Sc3Engine::instance();\n"
+    "\t\tSc3EngineStatus st = eng.status();\n"
+    "\t\tconst int now = st.ready ? 2 : (st.failed ? 3 : (st.booting ? 1 : 0));\n"
+    "\t\tif (now != x->boot_seen) {\n"
+    "\t\t\tx->boot_seen = now;")
+assert engine.count(_old) == 1, "P1-9 flush patch anchor not found"
+engine = engine.replace(
+    _old,
+    "\t\tSc3Engine &eng = Sc3Engine::instance();\n"
+    "\t\tconst Sc3EngineStatusLight lt = eng.statusLight();\n"
+    "\t\tconst int now = lt.ready ? 2 : (lt.failed ? 3 : (lt.booting ? 1 : 0));\n"
+    "\t\tif (now != x->boot_seen) {\n"
+    "\t\t\tSc3EngineStatus st = eng.status(); /* full status: once per transition */\n"
+    "\t\t\tx->boot_seen = now;", 1)
+for _old, _new in (
+    ("\t\tif (st.stuck) {", "\t\tif (lt.stuck) {"),
+    ("std::to_string(st.busyMs / 1000)", "std::to_string(lt.busyMs / 1000)"),
+    ("} else if (st.busyMs == 0) {", "} else if (lt.busyMs == 0) {")):
+    assert engine.count(_old) == 1, f"P1-9 watchdog patch anchor not found: {_old!r}"
+    engine = engine.replace(_old, _new, 1)
+
 # --- editor part -------------------------------------------------------------
 t = editor
 
@@ -985,11 +1011,11 @@ t = t.replace("""\t\tjgraphics_move_to(g, tx, x->ascent + 1.);
 \t\t\tjgraphics_set_source_rgba(g, ready ? 0.35 : 0.9, ready ? 0.8 : 0.25, ready ? 0.35 : 0.2, 1.);
 \t\t\tjgraphics_fill(g);
 \t\t}
-\t\t/* Server strip: live World counters from Sc3EngineStatus, refreshed by
+\t\t/* Server strip: live World counters from Sc3EngineStatusLight, refreshed by
 \t\t * scmax_strip_tick (1 Hz). Centered between the dot and "SCLang";
 \t\t * segments drop from the right when the box is too narrow. */
 \t\t{
-\t\t\tconst Sc3EngineStatus st = Sc3Engine::instance().status();
+\t\t\tconst Sc3EngineStatusLight st = Sc3Engine::instance().statusLight();
 \t\t\tstd::vector<std::string> parts;
 \t\t\tif (st.ready) {
 \t\t\t\tchar cpu[32];

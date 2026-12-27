@@ -146,6 +146,17 @@ int main(int argc, char **argv)
 	}
 
 	Sc3EngineStatus st = eng.status();
+	// P1-9: the atomics-only snapshot must mirror status() when ready.
+	{
+		const Sc3EngineStatusLight lt = eng.statusLight();
+		check(lt.ready && !lt.booting && !lt.failed && lt.bootMs == st.bootMs &&
+		          lt.sampleRate == st.sampleRate && lt.numUnits == st.numUnits &&
+		          lt.numGraphs == st.numGraphs && lt.numGroups == st.numGroups &&
+		          lt.numSynthDefs == st.numSynthDefs && lt.avgCPU == st.avgCPU &&
+		          lt.peakCPU == st.peakCPU && lt.busyMs == st.busyMs &&
+		          lt.stuck == st.stuck,
+		      "statusLight() mirrors status() on the atomics fields");
+	}
 	std::printf("[info] boot in %ld ms (async from open())\n", st.bootMs);
 	std::printf("[info] s.options: maxNodes=%ld memSize=%ldKB numWireBufs=%ld numRGens=%ld\n"
 	            "       numBuffers=%ld numAudioBusChannels=%ld (in=%ld out=%ld)\n"
