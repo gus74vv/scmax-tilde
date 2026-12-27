@@ -1312,7 +1312,7 @@ assert 'scmax_ide_theme_find(name)' in t, "IDE theme fallback not wired"
 t = patch(t, "\tlong blinkduration;         /* blink ms (default 500, the IDE uses 600) */",
               "\tlong blinkduration;         /* blink ms (default 500, the IDE uses 600) */\n"
               "\tt_symbol *blinkmode;        /* @blinkmode: \"fade\" (default) or \"flash\" */\n"
-              "\tlong blinkrepeats;          /* @blinkrepeats: flashes in flash mode (default 2) */", 1)
+              "\tlong blinkrepeats;          /* @blinkrepeats: flashes in flash mode (default 3) */", 1)
 assert 't_symbol *blinkmode;' in t, "blinkmode field not added"
 
 _blink_block = '''/* --- @blinkmode: "fade" (default, InCubic) or "flash" (scnvim-style) --- */
@@ -1353,9 +1353,9 @@ t = patch(t, "const double a = x->blink_state.alpha(scmax_now_ms());",
 assert 'scmax_blink_alpha(x, scmax_now_ms())' in t, "flash paint not wired"
 
 t = patch(t, "\tx->blinkduration = (long)sc_code::Blink::kDefaultDuration;",
-              "\tx->blinkduration = 200; /* factory default (was the IDE's 500 fade) */\n"
+              "\tx->blinkduration = 150; /* factory default (was the IDE's 500 fade) */\n"
               "\tx->blinkmode = gensym(\"flash\"); /* @blinkmode: flash | fade */\n"
-              "\tx->blinkrepeats = 2; /* @blinkrepeats: flashes in flash mode */", 1)
+              "\tx->blinkrepeats = 3; /* @blinkrepeats: flashes in flash mode */", 1)
 assert 'x->blinkmode = gensym("flash")' in t, "blinkmode default not added"
 
 t = patch(t, '\tCLASS_ATTR_DEFAULT_SAVE_PAINT(c, "blinkcolor", 0, SC_THEME_ONEDARK_BLINK);',
@@ -1365,12 +1365,12 @@ t = patch(t, '\tCLASS_ATTR_DEFAULT_SAVE_PAINT(c, "blinkcolor", 0, SC_THEME_ONEDA
               '\tCLASS_ATTR_DEFAULT_SAVE(c, "blinkmode", 0, "fade");\n'
               '\tCLASS_ATTR_ENUM(c, "blinkmode", 0, "fade flash");\n'
               '\tCLASS_ATTR_LONG(c, "blinkrepeats", 0, t_scmax, blinkrepeats);\n'
-              '\tCLASS_ATTR_DEFAULT_SAVE(c, "blinkrepeats", 0, "2");', 1)
+              '\tCLASS_ATTR_DEFAULT_SAVE(c, "blinkrepeats", 0, "3");', 1)
 assert 'CLASS_ATTR_ENUM(c, "blinkmode"' in t, "blinkmode registration not added"
 
 t = patch(t, '\tCLASS_ATTR_DEFAULT_SAVE(c, "blinkduration", 0, "500");',
-              '\tCLASS_ATTR_DEFAULT_SAVE(c, "blinkduration", 0, "200");', 1)
-assert 'CLASS_ATTR_DEFAULT_SAVE(c, "blinkduration", 0, "200")' in t, "blinkduration default not changed"
+              '\tCLASS_ATTR_DEFAULT_SAVE(c, "blinkduration", 0, "150");', 1)
+assert 'CLASS_ATTR_DEFAULT_SAVE(c, "blinkduration", 0, "150")' in t, "blinkduration default not changed"
 
 t = patch(t, '\tCLASS_ATTR_DEFAULT_SAVE(c, "blinkmode", 0, "fade");',
               '\tCLASS_ATTR_DEFAULT_SAVE(c, "blinkmode", 0, "flash");', 1)

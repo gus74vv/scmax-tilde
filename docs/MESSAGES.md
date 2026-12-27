@@ -56,7 +56,7 @@ jload/jsave, dropfile, focus*) no son mensajes de usuario y no figuran.
   `@matchcolor`, `@caretcolor`, `@blinkcolor`, `@blinkduration`,
   `@blinkmode` (`flash` default / `fade`: `@blinkrepeats` destellos
   binarios de `duration/repeats` ms separados por `duration`; default
-  `blinkduration` 200),
+  `blinkduration` 150, `blinkrepeats` 3),
   `@barcolor`, `@barhighlight` — overrides puntuales sobre el theme.
   **Diferir**: revisar si quedan expuestos tras la mode-line (#2) o se
   ocultan como internos del preset.

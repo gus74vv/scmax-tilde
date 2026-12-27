@@ -240,7 +240,7 @@ typedef struct _sc_code {
 	long evalblink;             /* 1 = blink del bloque evaluado (default 1) */
 	long blinkduration;         /* blink ms (default 500, the IDE uses 600) */
 	t_symbol *blinkmode;        /* @blinkmode: "fade" (default) or "flash" */
-	long blinkrepeats;          /* @blinkrepeats: flashes in flash mode (default 2) */
+	long blinkrepeats;          /* @blinkrepeats: flashes in flash mode (default 3) */
 	t_jrgba blinkcolor;         /* color del blink (RGBA, atributo) */
 	t_clock *blink_clock;       /* repaints the fade (500 ms in 25 ms steps) */
 	sc_code::Blink blink_state; /* rango + reloj del blink (sc_blink.h, headless) */
@@ -2797,7 +2797,7 @@ C74_EXPORT void ext_main(void *r) {
 
 	CLASS_ATTR_LONG(c, "blinkduration", 0, t_scmax, blinkduration);
 	CLASS_ATTR_ACCESSORS(c, "blinkduration", NULL, (method)scmax_set_blinkduration);
-	CLASS_ATTR_DEFAULT_SAVE(c, "blinkduration", 0, "200");
+	CLASS_ATTR_DEFAULT_SAVE(c, "blinkduration", 0, "150");
 
 	CLASS_ATTR_RGBA(c, "blinkcolor", 0, t_scmax, blinkcolor);
 	CLASS_ATTR_DEFAULT_SAVE_PAINT(c, "blinkcolor", 0, SC_THEME_ONEDARK_BLINK);
@@ -2807,7 +2807,7 @@ C74_EXPORT void ext_main(void *r) {
 	CLASS_ATTR_DEFAULT_SAVE(c, "blinkmode", 0, "flash");
 	CLASS_ATTR_ENUM(c, "blinkmode", 0, "fade flash");
 	CLASS_ATTR_LONG(c, "blinkrepeats", 0, t_scmax, blinkrepeats);
-	CLASS_ATTR_DEFAULT_SAVE(c, "blinkrepeats", 0, "2");
+	CLASS_ATTR_DEFAULT_SAVE(c, "blinkrepeats", 0, "3");
 
 	/* --- 0.9.1: wheel / trackpad speed ------------------------------------- */
 	CLASS_ATTR_DOUBLE(c, "scrollspeed", 0, t_scmax, scrollspeed);
@@ -2991,9 +2991,9 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv) {
 	x->wrap = 1;
 	x->text_cols = 0;
 	x->evalblink = 1;
-	x->blinkduration = 200; /* factory default (was the IDE's 500 fade) */
+	x->blinkduration = 150; /* factory default (was the IDE's 500 fade) */
 	x->blinkmode = gensym("flash"); /* @blinkmode: flash | fade */
-	x->blinkrepeats = 2; /* @blinkrepeats: flashes in flash mode */
+	x->blinkrepeats = 3; /* @blinkrepeats: flashes in flash mode */
 	x->blink_clock = clock_new(x, (method)scmax_blink_tick);
 	/* `object_alloc` returns zeroed memory and the C++ members (wrap vectors,
 	 * blink state) rely on that; they are still set explicitly, like `x->scroll =

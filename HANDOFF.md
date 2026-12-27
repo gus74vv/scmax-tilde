@@ -134,9 +134,9 @@ outlets) — **aceptado**. Verificado en Max con `tests/cleanup.maxpat`
 
 ## Modo flash del blink (26-dic-2026, verificado en Max)
 
-`@blinkmode flash` + `@blinkrepeats` (default 2): parpadeo binario
+`@blinkmode flash` + `@blinkrepeats` (default 3): parpadeo binario
 estilo scnvim (destellos de `duration/repeats` ms separados por
-`duration`). Default al crear: `flash` + `@blinkduration 200`
+`duration`). Default al crear: `flash` + `@blinkduration 150`
 (antes fade/500); `@blinkmode fade` queda como alternativa (InCubic).
 Solo parches
 en `tools/gen_scmax.py`; `Blink` de `../sc` intacto.
