@@ -1,6 +1,6 @@
 # Third-party notices
 
-sc3~ is a Max external that links SuperCollider's interpreter (libsclang) and
+scmax~ is a Max external that links SuperCollider's interpreter (libsclang) and
 audio server (libscsynth) as static libraries, and its default build carries
 SuperCollider's runtime payload inside the .mxo: the class library, the stock
 UGens, sounds and the HID tables. A distributed bundle therefore contains
@@ -8,11 +8,11 @@ third-party code, and this folder carries its notices.
 
 It travels with the code, from this single folder:
 
-* inside the bundle: `sc3~.mxo/Contents/Resources/licenses/`
+* inside the bundle: `scmax~.mxo/Contents/Resources/licenses/`
 * in the Max package: `licenses/`, next to `externals/` and `help/`
 * in the release zip: `licenses/`
 
-sc3~'s own code is GPL-3.0-only; the license text is the `LICENSE` file at the
+scmax~'s own code is GPL-3.0-only; the license text is the `LICENSE` file at the
 root of the repository and of the release zip.
 
 ## What is inside, and where its notice is
@@ -51,7 +51,7 @@ libsndfile's source (https://github.com/libsndfile/libsndfile), which is also th
 source of the binary carried here.
 
 Because libsndfile stays a separate dylib in `Contents/Frameworks/`, it can be
-replaced with another build of the same version: no part of sc3~ has to be
+replaced with another build of the same version: no part of scmax~ has to be
 relinked to do so.
 
 ## Rebuilding from source
