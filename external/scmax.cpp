@@ -1367,8 +1367,11 @@ static void scmax_perform64(t_scmax *x, t_object *dsp64, double **ins, long numi
 		for (long ch = 0; ch < nch; ++ch)
 			memset(outs[ch], 0, (size_t)sampleframes * sizeof(double));
 
-	// There is a single gain ramp for all channels (the fade belongs to the
-	// object, not to a channel). The target is set by main (panic → 0, eval → 1).
+	// Single pass: gain ramp + peak. The ramp advances once per sample frame
+	// (shared by all channels, as before) and the peak is taken on the value
+	// actually written, post-gain. When `pull` failed the buffers are already
+	// zeroed: only the scalar ramp advances, no buffer traffic.
+	float pk = 0.0f;
 	for (long i = 0; i < sampleframes; i++) {
 		if (g < target) {
 			g += step;
@@ -1379,9 +1382,18 @@ static void scmax_perform64(t_scmax *x, t_object *dsp64, double **ins, long numi
 			if (g < target)
 				g = target;
 		}
-		if (g != 1.0f)
-			for (long ch = 0; ch < nch; ++ch)
-				outs[ch][i] *= (double)g;
+		if (ok) {
+			for (long ch = 0; ch < nch; ++ch) {
+				double v = outs[ch][i];
+				if (g != 1.0f) {
+					v *= (double)g;
+					outs[ch][i] = v;
+				}
+				const double a = v < 0.0 ? -v : v;
+				if (a > pk)
+					pk = (float)a;
+			}
+		}
 	}
 	x->gain = g;
 
@@ -1390,15 +1402,6 @@ static void scmax_perform64(t_scmax *x, t_object *dsp64, double **ins, long numi
 	   leaves the object and something downstream eats it" (a live.gain~ slider at
 	   -inf, an ezdac~ switched off). */
 	{
-		float pk = 0.0f;
-		for (long ch = 0; ch < nch; ++ch) {
-			const double *o = outs[ch];
-			for (long i = 0; i < sampleframes; ++i) {
-				const double a = o[i] < 0.0 ? -o[i] : o[i];
-				if (a > pk)
-					pk = (float)a;
-			}
-		}
 		x->outPeak.store(pk, std::memory_order_relaxed);
 		x->dspBlocks.store(x->dspBlocks.load(std::memory_order_relaxed) + 1,
 		                   std::memory_order_relaxed);

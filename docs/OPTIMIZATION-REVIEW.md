@@ -10,7 +10,9 @@ La arquitectura de fondo es sólida: `World` compartido, `try_lock` en audio, `h
 
 ## P0 — Hilo de audio (`Sc3Engine.cpp`, `scmax_perform64`)
 
-### 1. `drainOsc()` sin presupuesto por bloque
+### 1. `drainOsc()` sin presupuesto por bloque ✅ Implementado (26-dic-2026)
+Tope de 32 paquetes / 64 KB por bloque (`kDrainOscMaxPackets`/`kDrainOscMaxBytes`); lo que queda drena en el siguiente `advanceLocked` → `serviceOsc`. Gate `make -C external test` verde y bundle reinstalado.
+
 `Sc3Engine.cpp:686-705`: `for(;;) recvfrom(...)` hasta que el socket está vacío, llamado desde `advanceLocked()` en cada bloque de audio. Una ráfaga de UDP (o un cliente que inunde el puerto) hace un bloque de audio arbitrariamente largo: xruns garantizados. El `char buf[65536]` en stack es menor; lo grave es la ausencia de límite.
 
 **Propuesta:** tope de paquetes/bytes por `advanceLocked` (p. ej. 32 paquetes o 64 KB); lo que quede se drena en el siguiente bloque. Mismo criterio que ya aplica `pumpWhenIdle` con su `budgetMs` — el audio debería tener el suyo.
@@ -20,7 +22,9 @@ La arquitectura de fondo es sólida: `World` compartido, `try_lock` en audio, `h
 
 La doble escritura existe para que cualquier ventana de `histFrames` sea contigua. La alternativa: escritura única y, en `pullChunk`, copiar en dos tramos cuando la ventana cruza el borde del anillo. Mueve el costo del path de escritura (bajo lock, por bloque) al path de lectura (por instancia, sin lock si se hace fuera de `copyMtx`). **Propuesta:** medir primero con `multi_test`; si el lock se acorta, vale.
 
-### 3. `perform64`: dos pasadas completas por bloque
+### 3. `perform64`: dos pasadas completas por bloque ✅ Implementado (26-dic-2026)
+Pasada única ganancia+pico (pico post-ganancia, rampa escalar igual que antes) vía parche en `tools/gen_scmax.py`; si `!ok` solo avanza la rampa, sin tocar buffers. Gate `make -C external test` verde y bundle reinstalado.
+
 `scmax.cpp:1365-1409`: tras `pull`, un bucle aplica la rampa de ganancia y **otro** bucle independiente calcula el pico (`outPeak`). Ambos recorren `nch × sampleframes`. Además, si `pull` falló y se hizo `memset` a cero, igual se recorren los buffers multiplicando ceros.
 
 **Propuesta:** una sola pasada ganancia+pico, y saltar el trabajo cuando `!ok`. Es un cambio de ~10 líneas, riesgo bajo, ganancia cierta en cada bloque.

@@ -239,6 +239,89 @@ t = t.replace("""\t/* Issue #1 item 10: for the patch cords, channel `ch` IS out
 \t   swapped the stereo channels). */""", 1)
 assert 'Single `multichannelsignal` outlet' in t, 'perform comment not updated'
 
+# --- Single pass in perform64: gain ramp + peak -----------------------------
+# Upstream runs two full nch x sampleframes sweeps (ramp, then peak). Merge
+# them: the ramp advances once per sample frame (shared by all channels, as
+# before) and the peak is taken on the value actually written, post-gain.
+# When `pull` failed the buffers are already zeroed, so only the scalar ramp
+# advances and no buffer is touched (peak stays 0, as over the zeroed buffers).
+t = t.replace("""\t// There is a single gain ramp for all channels (the fade belongs to the
+\t// object, not to a channel). The target is set by main (panic → 0, eval → 1).
+\tfor (long i = 0; i < sampleframes; i++) {
+\t\tif (g < target) {
+\t\t\tg += step;
+\t\t\tif (g > target)
+\t\t\t\tg = target;
+\t\t} else if (g > target) {
+\t\t\tg -= step;
+\t\t\tif (g < target)
+\t\t\t\tg = target;
+\t\t}
+\t\tif (g != 1.0f)
+\t\t\tfor (long ch = 0; ch < nch; ++ch)
+\t\t\t\touts[ch][i] *= (double)g;
+\t}
+\tx->gain = g;
+
+\t/* Diagnostic for `info`: the peak of what actually left the object. It is the
+\t   one number that splits "the engine no longer produces audio" from "the audio
+\t   leaves the object and something downstream eats it" (a live.gain~ slider at
+\t   -inf, an ezdac~ switched off). */
+\t{
+\t\tfloat pk = 0.0f;
+\t\tfor (long ch = 0; ch < nch; ++ch) {
+\t\t\tconst double *o = outs[ch];
+\t\t\tfor (long i = 0; i < sampleframes; ++i) {
+\t\t\t\tconst double a = o[i] < 0.0 ? -o[i] : o[i];
+\t\t\t\tif (a > pk)
+\t\t\t\t\tpk = (float)a;
+\t\t\t}
+\t\t}
+\t\tx->outPeak.store(pk, std::memory_order_relaxed);
+\t\tx->dspBlocks.store(x->dspBlocks.load(std::memory_order_relaxed) + 1,
+\t\t                   std::memory_order_relaxed);
+\t}""", """\t// Single pass: gain ramp + peak. The ramp advances once per sample frame
+\t// (shared by all channels, as before) and the peak is taken on the value
+\t// actually written, post-gain. When `pull` failed the buffers are already
+\t// zeroed: only the scalar ramp advances, no buffer traffic.
+\tfloat pk = 0.0f;
+\tfor (long i = 0; i < sampleframes; i++) {
+\t\tif (g < target) {
+\t\t\tg += step;
+\t\t\tif (g > target)
+\t\t\t\tg = target;
+\t\t} else if (g > target) {
+\t\t\tg -= step;
+\t\t\tif (g < target)
+\t\t\t\tg = target;
+\t\t}
+\t\tif (ok) {
+\t\t\tfor (long ch = 0; ch < nch; ++ch) {
+\t\t\t\tdouble v = outs[ch][i];
+\t\t\t\tif (g != 1.0f) {
+\t\t\t\t\tv *= (double)g;
+\t\t\t\t\touts[ch][i] = v;
+\t\t\t\t}
+\t\t\t\tconst double a = v < 0.0 ? -v : v;
+\t\t\t\tif (a > pk)
+\t\t\t\t\tpk = (float)a;
+\t\t\t}
+\t\t}
+\t}
+\tx->gain = g;
+
+\t/* Diagnostic for `info`: the peak of what actually left the object. It is the
+\t   one number that splits "the engine no longer produces audio" from "the audio
+\t   leaves the object and something downstream eats it" (a live.gain~ slider at
+\t   -inf, an ezdac~ switched off). */
+\t{
+\t\tx->outPeak.store(pk, std::memory_order_relaxed);
+\t\tx->dspBlocks.store(x->dspBlocks.load(std::memory_order_relaxed) + 1,
+\t\t                   std::memory_order_relaxed);
+\t}""", 1)
+assert 'Single pass: gain ramp + peak' in t, 'perform64 single pass not applied'
+assert 'const double *o = outs[ch];' not in t, 'perform64 peak sweep still present'
+
 # --- Tab with a selection: reindent the range from the syntax ------------
 # Port of ../sc feature/tab-reindent-selection (4afb00d + aa9971b), not in
 # the ee05295 snapshot: the core (sc_buffer/sc_indent) was applied verbatim

@@ -518,6 +518,8 @@ inline int64_t oscTimetag(const char *data)
 
 constexpr size_t kMaxPending = 256;              // bundles futuros en vuelo
 constexpr size_t kMaxPendingBytes = 4 * 1024 * 1024;
+constexpr int kDrainOscMaxPackets = 32;           // drainOsc budget per audio block
+constexpr size_t kDrainOscMaxBytes = 64 * 1024;   // drainOsc budget per audio block, in bytes
 
 } // namespace
 
@@ -688,7 +690,14 @@ struct Sc3Engine::Impl {
 	{
 		if (sock < 0 || world.load() == nullptr)
 			return;
+		// Budget per audio block: a UDP flood must not stretch one block
+		// without bound (xruns). Whatever is left stays queued and drains on
+		// the next advanceLocked -> serviceOsc.
+		int packets = 0;
+		size_t bytes = 0;
 		for (;;) {
+			if (packets >= kDrainOscMaxPackets || bytes >= kDrainOscMaxBytes)
+				break;
 			char buf[65536];
 			struct sockaddr_in from {};
 			socklen_t fromLen = sizeof(from);
@@ -696,6 +705,8 @@ struct Sc3Engine::Impl {
 			                     reinterpret_cast<struct sockaddr *>(&from), &fromLen);
 			if (n <= 0)
 				break;
+			++packets;
+			bytes += (size_t)n;
 			if (verbose)
 				std::fprintf(stderr, "[osc] port=%d n=%d\n", (int)ntohs(from.sin_port), (int)n);
 			// Bundle = "#bundle\0" in the 8 bytes; it may be EMPTY (16 bytes: tag
