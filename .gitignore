@@ -2,6 +2,9 @@
 .DS_Store
 
 # build output (binarios, .o, dSYM, libsndfile generado)
+# the vendored SuperCollider is a clone with its own history: build it locally
+# (see vendor/PIN.md); never commit it.
+vendor/supercollider
 external/build/
 external/Frameworks/
 *.mxo

@@ -97,9 +97,17 @@ cd external && ./build.sh      # bundle + install in ~/Documents/Max 9/Packages/
 ```
 
 `external/scmax.cpp` is **generated** — never edit it by hand; edit
-`tools/gen_scmax.py` and regenerate. Building needs a sibling checkout of
-[sc3-tilde](https://github.com/gus74vv/sc3-tilde) as `../sc` (read only at
-build time: vendored SuperCollider, payload) and is never modified.
+`tools/gen_scmax.py` and regenerate. The generator reads only the sources
+vendored under `upstream/` (sc3-tilde @ `e67ee56`), so no sibling checkout
+is needed.
+
+Building needs two build-time prerequisites (the installed bundle does not):
+
+* A pre-built vendored SuperCollider at `vendor/supercollider` (pinned
+  Version-3.14.1; clone and build once, see [`vendor/PIN.md`](vendor/PIN.md)).
+* SuperCollider 3.14.1 installed at `/Applications/SuperCollider.app` — the
+  bundle's payload (class library, sounds, HID tables) and `libsndfile.dylib`
+  are staged from it once. Override with `SC_APP=<path>`.
 
 Headless gate (no Max needed):
 

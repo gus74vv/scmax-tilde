@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 # make_help.py — build external/help/scmax~.maxhelp by merging the two help
-# patches of ../sc: external/help/sc3~.maxhelp (engine) and
+# patches vendored under upstream/: external/help/sc3~.maxhelp (engine) and
 # external/sc_code/help/sc_code.maxhelp (editor).
 #
 # The merge is not a copy-paste: in scmax~ the editor and the engine are the
@@ -9,7 +9,7 @@
 # outlet disappears, the outlet set shrinks to audio (multichannelsignal) /
 # error / post, and `index` is internal (scmax_index_refresh). Each tab is
 # transformed explicitly below; the script asserts on every box it expects,
-# so a re-layout in ../sc fails loudly instead of shipping a stale help.
+# so a re-layout in the upstream helps fails loudly instead of shipping a stale help.
 #
 #   python3 tools/make_help.py
 #
@@ -23,7 +23,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-SC = os.path.join(ROOT, "..", "sc")
+SC = os.path.join(ROOT, "upstream")
 OUT = os.path.join(ROOT, "external", "help", "scmax~.maxhelp")
 
 

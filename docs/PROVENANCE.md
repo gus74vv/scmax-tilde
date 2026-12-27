@@ -1,7 +1,9 @@
 # Provenance — de dónde salió cada fuente
 
-Snapshot aislado de `../sc` (gus74vv/sc3-tilde). `../sc` **no se modifica**;
-este repo solo *lee* de ahí (fuentes en build-time y vendor SC).
+Snapshot aislado de `../sc` (gus74vv/sc3-tilde). `../sc` **no se modifica**.
+Las fuentes de generación viven vendoreadas en `upstream/` (copias de `../sc`
+@ `e67ee56`); el vendor SC es un clone local pineado (`vendor/PIN.md`,
+Version-3.14.1), no versionado.
 
 ## Snapshot usado
 

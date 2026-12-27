@@ -4,10 +4,10 @@
 # of truth for includes and statics: the order of the statics matters (same as
 # phase1/Makefile, verified there).
 #
-# Requiere vendoreado ya compilado: ../vendor/supercollider/build.
-
-# SPIKE (scmax): the vendored SC is borrowed from ../sc at BUILD time only.
-SC_ROOT ?= ../../sc/vendor/supercollider
+# Requires a pre-built vendored SuperCollider: ../vendor/supercollider/build
+# (relative to external/; see vendor/PIN.md for the pinned tag and clone
+# command). Override with SC_ROOT=<path> to use another checkout.
+SC_ROOT ?= ../vendor/supercollider
 SC  := $(abspath $(SC_ROOT))
 B   := $(SC)/build
 SDK := /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk
