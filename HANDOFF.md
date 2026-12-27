@@ -218,7 +218,8 @@ inferior). Gates verdes: binario + `make -C external test` + bundle instalado
 (`check_bundle.sh --self-contained` OK). **Verificación en Max pendiente**:
 title bar sin métricas con `@serverstatus 0`, con `@serverstatus 1` la
 leyenda pasa a métricas al bootear (y sin bar inferior), `scsynth off` en
-off.
+off. **Cierre 27-dic-2026**: sesión cerrada en `master` limpio; próximo paso
+concreto: esa verificación en Max.
 
 ## Próximos pasos (en orden)
 
