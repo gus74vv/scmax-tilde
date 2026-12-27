@@ -236,6 +236,15 @@ y gate `check_bundle.sh --self-contained` verdes. **Verificado en Max**
 (27-dic-2026): `scsynth off` queda separado del dot y el gutter/texto no
 se movieron.
 
+## Versión 0.2.0 (27-dic-2026)
+
+Bump de `0.1.0-spike` a `0.2.0` (ya funcional, no prototipo): único
+cambio en `tools/gen_scmax.py` (`SCMAX_VERSION`); `build.sh` lo extrae
+del `.cpp` generado para `Info.plist`/`package-info.json`. La línea de
+boot pasa a `scmax~ v0.2.0 engine=ready ...`. Bundle reinstalado, gate
+`check_bundle.sh --self-contained` verde y `0.2.0` confirmado en el
+binario instalado y en `package-info.json`.
+
 ## Próximos pasos (en orden)
 
 1. **Probar en Max** (patch nuevo, sin `sc3~`/`sc_code`): [HECHO — ver Estado]
