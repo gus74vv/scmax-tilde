@@ -152,6 +152,25 @@ t = patch(t, "\tx->completer->sync(text, x->buf->revision());",
               "\tif (!sc_code::Completer::prefix_ok(text, x->buf->caret(), min_prefix)) {\n"
               "\t\tsc_code_compl_close(x);\n\t\treturn false;\n\t}\n"
               "\tx->completer->sync(text, x->buf->revision());", 1)
+# Completion cache key: `compl_receiver` must start as a SENTINEL, not "":
+# sc_code_compl_receiver returns "" for every context without a dot, so an
+# empty initial value made the first keystroke compare equal and
+# `set_external(class_names())` never ran — the external pool stayed empty
+# until the user typed a dot after an uppercase identifier and deleted it.
+# Same for the ⌃Space toggle: clearing to "" did not force a refresh either.
+t = patch(t, "\tx->completer = new sc_code::Completer();\n\tx->compl_open = 0;",
+              "\tx->completer = new sc_code::Completer();\n"
+              "\tx->compl_receiver = \"\\x01\"; /* sentinel, not a receiver: forces set_external on the first keystroke */\n"
+              "\tx->compl_open = 0;")
+t = patch(t, "\tx->compl_receiver.clear(); /* fresh candidate source for this caret */",
+              "\tx->compl_receiver = \"\\x01\"; /* sentinel: force a fresh candidate source for this caret */")
+# ...and do not cache the receiver when there is no index yet: otherwise a
+# refresh that ran before the dump was loaded pins the key to "" and the
+# pool is never rebuilt when the index finally arrives.
+t = patch(t, "\t\tx->compl_receiver = receiver;\n\t\tconst bool have_index = x->index && x->index->entries() > 0;",
+              "\t\tconst bool have_index = x->index && x->index->entries() > 0;\n"
+              "\t\tif (have_index) /* no index yet: keep the old key so the next keystroke retries */\n"
+              "\t\t\tx->compl_receiver = receiver;")
 # Indent: read the Highlight cache instead of re-lexing the document.
 t = patch(t, "const int level = sc_code::indent_level_at_offset(buf.text(), buf.caret());",
               "const int level = sc_code::indent_level_at_hl(\n\t\t\t\tx->hl, buf, buf.line_of_offset(buf.caret()), buf.col_of_offset(buf.caret()));", 1)

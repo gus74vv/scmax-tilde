@@ -2973,6 +2973,7 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv) {
 	x->index_auto_requested = 0;
 	x->index_check_ms = 0.;
 	x->completer = new sc_code::Completer();
+	x->compl_receiver = "\x01"; /* sentinel, not a receiver: forces set_external on the first keystroke */
 	x->compl_open = 0;
 	x->compl_cycle = 0;
 	x->compl_start = x->compl_end = 0;
@@ -3372,8 +3373,9 @@ static bool scmax_compl_refresh(t_scmax *x, int cycle, int min_prefix) {
 	const std::string text = x->buf->text();
 	const std::string receiver = scmax_compl_receiver(text, x->buf->caret());
 	if (receiver != x->compl_receiver) {
-		x->compl_receiver = receiver;
 		const bool have_index = x->index && x->index->entries() > 0;
+		if (have_index) /* no index yet: keep the old key so the next keystroke retries */
+			x->compl_receiver = receiver;
 		if (!receiver.empty() && have_index) {
 			/* After a dot: ONLY the methods of the receiver (exclusive), and if the class
 			 * is unknown the generic list instead of nothing. */
@@ -3426,7 +3428,7 @@ static void scmax_compl_toggle(t_scmax *x) {
 	if (!x->callaid)
 		return; /* no bar, no session: there is nowhere to show it */
 	x->compl_cycle = 0;
-	x->compl_receiver.clear(); /* fresh candidate source for this caret */
+	x->compl_receiver = "\x01"; /* sentinel: force a fresh candidate source for this caret */
 	scmax_compl_refresh(x, 0, 0);
 }
 
