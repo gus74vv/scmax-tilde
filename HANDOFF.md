@@ -198,7 +198,7 @@ raro en Max.) Solo nombres limpios, sin variantes “for Powerline”.
   `#*metodo` de la página de clase se descartó a pedido: para eso se
   usa `⌘⇧D` sobre la clase directamente.
 
-## Server status (branch `feat/server-status`, 27-dic-2026)
+## Server status (mergeado a `master` 27-dic-2026, desde `feat/server-status`)
 
 La antigua mode-line del title bar (métricas de scsynth) quedó como
 **server status** en la title bar: `@serverstatus` (default **0**,
