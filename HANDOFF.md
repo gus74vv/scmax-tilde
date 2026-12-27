@@ -251,7 +251,7 @@ solo en transiciones de boot e `info`. Gates `make -C external test` +
 binario + bundle verdes. **P1-7 hecho (26-dic-2026)**: `splice_text`
 con `mLineStarts` incremental (dirty solo al cruzar `\n`) y undo por
 diffs de splices con coalescing por burst. Gates `make -C external test`
-(358 checks) + binario + bundle verdes. Pendiente: P1-10 (polling del worker), luego P2
+(358 checks) + binario + bundle verdes. **P1-10 hecho (26-dic-2026)**: `tickLocked` + espera hasta `nextTime` con cap `kTickCapMs = 20` (el tick también drena OSC entrante: esperar sin timeout rompía 3 checks de `engine_test`); `evalSilent` ahora notifica. Gates `make -C external test` + binario + bundle verdes (verificación en Max pendiente). Pendiente: P2
 (verificación de `tools/gen_scmax.py`, objetos `.o` en `external/Makefile`).
 Al cerrar cada lote, marcar el hallazgo como implementado en el propio
 `docs/OPTIMIZATION-REVIEW.md`.

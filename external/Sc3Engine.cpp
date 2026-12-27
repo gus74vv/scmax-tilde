@@ -38,6 +38,10 @@
 
 #include "OSC_Packet.h"   // struct OSC_Packet (server/scsynth)
 #include "SC_Lib_Cintf.h" // deinitialize_library() (unloads the .scx on exit)
+
+// Seconds since the VM's high-resolution clock epoch (PyrSched.cpp). Used to
+// turn tickLocked's next-event time into a wait duration for the worker.
+extern double elapsedTime();
 #include "SC_Filesystem.hpp"
 #include "SC_LanguageConfig.hpp" // gLanguageConfig (include dir of the SCMaxCompat module)
 #include "SC_Version.hpp"        // SC_VersionString() del sclang compilado
@@ -1511,12 +1515,26 @@ struct Sc3Engine::Impl {
 		state.store(bootOk ? kBootReady : (cancel.load() ? kBootIdle : kBootFailed));
 		cv.notify_all();
 
+		// P1-10: no blind 2 ms polling. `tick()` is AppClock.tick: it advances
+		// the scheduler (fork/Routine on AppClock) and its return value is the
+		// next scheduled event, in elapsedTime units. tickLocked exposes it,
+		// so the worker waits until the next event — but never longer than
+		// kTickCapMs: the tick also drains incoming OSC (server replies such
+		// as /synced and /status.reply reach sclang through it, measured:
+		// sleeping until the next AppClock event stalls OSCdefs and node
+		// freeing in engine_test). An early tick is harmless (advance only
+		// fires due items). cv.wait_for wakes on notify, so jobs and `stop`
+		// are never delayed by the wait.
+		std::chrono::milliseconds waitMs{0}; // first pass: tick immediately
 		for (;;) {
 			Job job;
 			bool has = false;
 			{
 				std::unique_lock<std::mutex> lk(mtx);
-				cv.wait_for(lk, std::chrono::milliseconds(2),
+				if (waitMs.count() < 0)
+					cv.wait(lk, [this] { return stop || !queue.empty(); });
+				else
+					cv.wait_for(lk, waitMs,
 				            [this] { return stop || !queue.empty(); });
 				if (!queue.empty()) {
 					job = std::move(queue.front());
@@ -1534,8 +1552,26 @@ struct Sc3Engine::Impl {
 				client->evaluate(job.code, job.print);
 				evalRunning.store(false); // only after it RETURNED
 			}
-			if (client)
-				client->tick();
+			if (client) {
+				double nextSecs = 0.0;
+				client->lock(); // tickLocked: caller must hold gLangMutex
+				bool haveNext = client->tickLocked(&nextSecs);
+				client->unlock();
+				client->flush();
+				constexpr long kTickCapMs = 20; // OSC-drain cadence (see above)
+				if (haveNext) {
+					double remMs = (nextSecs - elapsedTime()) * 1000.0;
+					if (remMs < 0.0)
+						remMs = 0.0;
+					if (remMs > (double)kTickCapMs)
+						remMs = (double)kTickCapMs;
+					waitMs = std::chrono::milliseconds((long)remMs);
+				} else {
+					waitMs = std::chrono::milliseconds(kTickCapMs);
+				}
+			} else {
+				waitMs = std::chrono::milliseconds(-1);
+			}
 			appendDrained();
 		}
 
@@ -1798,7 +1834,10 @@ void Sc3Engine::evalSilent(const std::string &code)
 	Impl &s = *m;
 	if (code.empty())
 		return;
-	s.enqueueJob(code, std::string(), false);
+	// Notify like eval(): the worker no longer polls, so without this a
+	// silent job (panic, freeAll) would wait for the next scheduled event.
+	if (s.enqueueJob(code, std::string(), false))
+		s.cv.notify_all();
 }
 
 void Sc3Engine::evalWithSetup(const std::string &setup, const std::string &code)
