@@ -221,18 +221,20 @@ leyenda pasa a métricas al bootear (y sin bar inferior), `scsynth off` en
 off. **Cierre 27-dic-2026**: sesión cerrada en `master` limpio; próximo paso
 concreto: esa verificación en Max.
 
-## Gutter mínimo de 4 dígitos (27-dic-2026)
+## Title bar separada del dot (27-dic-2026)
 
 La title bar (`scsynth off`, etc.) arranca en `gutter_w`, que con 1 línea
-reservaba solo 1 dígito: quedaba pegada al dot rojo. `scmax_gutter_width`
-(`tools/gen_scmax.py`) ahora reserva un mínimo de 4 dígitos
-(`digits < 4 ? 4 : digits`), así el texto de la title bar, los números
-(right-aligned) y la columna de texto quedan alineados en una columna de
-4 dígitos desde la creación, sin que el gutter crezca al pasar de 9/99
-líneas. Binario + `make -C external test` + bundle instalados y gate
-`check_bundle.sh --self-contained` verdes. **Verificación visual en Max
-pendiente**: crear un `[scmax~]` y comprobar que `scsynth off` queda
-~3 `char_w` a la derecha del dot.
+reservaba solo 1 dígito: quedaba pegada al dot rojo. Se probó reservar un
+mínimo de 4 dígitos en el gutter y se descartó: el gutter vuelve a la
+fórmula original. En su lugar, el texto de la title bar arranca a una
+gap fija de 3 `char_w` tras el borde derecho del dot
+(`dot_right + 3. * char_w`, `dot_right = PAD_X + 2. + 8.`), sin depender
+de `gutter_w` ni del número de líneas (fallback `dot_right + 8.` si
+`char_w <= 0`). Aplica igual al chequeo de ancho de `@serverstatus`
+(`left0 = left`). Binario + `make -C external test` + bundle instalados
+y gate `check_bundle.sh --self-contained` verdes. **Verificación visual
+en Max pendiente**: crear un `[scmax~]` y comprobar que `scsynth off`
+queda separado del dot y que el gutter/texto no se movieron.
 
 ## Próximos pasos (en orden)
 

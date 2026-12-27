@@ -181,21 +181,6 @@ t = patch(t, "\t\tif (!x->index_warned) {\n"
               "\t\t\tobject_post((t_object *)x, \"call aid: no index yet — open the engine to write %s\", path.c_str());\n"
               "\t\t}")
 
-# Gutter: reserve room for up to 4 line-number digits (minimum), so a
-# fresh box already gives the title bar's state text (drawn at gutter_w)
-# and the text column a 4-digit margin, instead of the gutter growing
-# as lines are added. (pre-rename: sc_code_ names.)
-t = patch(t, """static double sc_code_gutter_width(t_sc_code *x) {
-	if (!x->linenumbers || x->char_w <= 0.)
-		return 0.;
-	return (double)sc_code_digits(x->buf->line_count()) * x->char_w + GUTTER_GAP;
-}""", """static double sc_code_gutter_width(t_sc_code *x) {
-	if (!x->linenumbers || x->char_w <= 0.)
-		return 0.;
-	const int digits = sc_code_digits(x->buf->line_count());
-	return (double)(digits < 4 ? 4 : digits) * x->char_w + GUTTER_GAP; /* min 4 digits */
-}""", 1)
-
 # Includes for the engine half.
 t = patch(t, '#include "jgraphics.h"',
               '#include "jgraphics.h"\n#include "z_dsp.h" /* dsp64 for a jbox: t_pxjbox */\n\n'
@@ -1047,13 +1032,12 @@ t = patch(t, """\t\tjgraphics_move_to(g, tx, x->ascent + 1.);
 \t\t\tjgraphics_set_source_rgba(g, ready ? 0.35 : 0.9, ready ? 0.8 : 0.25, ready ? 0.35 : 0.2, 1.);
 \t\t\tjgraphics_fill(g);
 \t\t}
-\t\t/* Engine state text: starts where the line-number gutter ends (gutter_w;
-\t\t * with the gutter off, right after the dot). "scsynth off" until the
-\t\t * World is bound, then "localhost:<port>" (" (auto)" when @port is 0)
-\t\t * -- or, with @serverstatus on, the live World counters instead
-\t\t * (segments drop from the right until the label fits). */
+\t\t/* Engine state text: starts a fixed 3-char gap after the dot\n\t\t * (dot right edge = PAD_X + 2. + 8.), NOT tied to the line-number\n\t\t * gutter -- so a fresh box does not leave it stuck to the dot.
+\t\t * "scsynth off" until the World is bound, then\n\t\t * "localhost:<port>" (" (auto)" when @port is 0) -- or, with\n\t\t * @serverstatus on, the live World counters instead (segments\n\t\t * drop from the right until the label fits). */
 \t\t{
 \t\t\tconst Sc3EngineStatusLight st = Sc3Engine::instance().statusLight();
+\t\t\tconst double dot_right = PAD_X + 2. + 8.;
+\t\t\tconst double left = x->char_w > 0. ? dot_right + 3. * x->char_w : dot_right + 8.;
 \t\t\tstd::string label;
 \t\t\tif (st.ready && x->serverstatus) {
 \t\t\t\tstd::vector<std::string> parts;
@@ -1069,7 +1053,7 @@ t = patch(t, """\t\tjgraphics_move_to(g, tx, x->ascent + 1.);
 \t\t\t\t\tsnprintf(sr, sizeof(sr), "%.1fk", st.sampleRate / 1000.);
 \t\t\t\t\tparts.push_back(sr);
 \t\t\t\t}
-\t\t\t\tconst double left0 = x->gutter_w > 0. ? x->gutter_w : PAD_X + 2. + 8. + 8.;
+\t\t\t\tconst double left0 = left;
 \t\t\t\tfor (size_t n = parts.size(); n > 0; --n) {
 \t\t\t\t\tlabel.clear();
 \t\t\t\t\tfor (size_t i = 0; i < n; ++i) {
@@ -1087,7 +1071,6 @@ t = patch(t, """\t\tjgraphics_move_to(g, tx, x->ascent + 1.);
 \t\t\t} else {
 \t\t\t\tlabel = st.failed ? "failed" : (st.booting ? "booting" : "scsynth off");
 \t\t\t}
-\t\t\tconst double left = x->gutter_w > 0. ? x->gutter_w : PAD_X + 2. + 8. + 8.;
 \t\t\tdouble lw = 0., lh = 0.;
 \t\t\tjgraphics_text_measure(g, label.c_str(), &lw, &lh);
 \t\t\tif (!label.empty() && left + lw <= tx - 8.) {

@@ -3168,8 +3168,7 @@ static int scmax_digits(int n) {
 static double scmax_gutter_width(t_scmax *x) {
 	if (!x->linenumbers || x->char_w <= 0.)
 		return 0.;
-	const int digits = scmax_digits(x->buf->line_count());
-	return (double)(digits < 4 ? 4 : digits) * x->char_w + GUTTER_GAP; /* min 4 digits */
+	return (double)scmax_digits(x->buf->line_count()) * x->char_w + GUTTER_GAP;
 }
 
 /* x where the TEXT starts: the gutter shifts the column, NOT the scroll (the wheel and
@@ -3687,13 +3686,17 @@ static void scmax_paint(t_scmax *x, t_object *view) {
 			jgraphics_set_source_rgba(g, ready ? 0.35 : 0.9, ready ? 0.8 : 0.25, ready ? 0.35 : 0.2, 1.);
 			jgraphics_fill(g);
 		}
-		/* Engine state text: starts where the line-number gutter ends (gutter_w;
-		 * with the gutter off, right after the dot). "scsynth off" until the
-		 * World is bound, then "localhost:<port>" (" (auto)" when @port is 0)
-		 * -- or, with @serverstatus on, the live World counters instead
-		 * (segments drop from the right until the label fits). */
+		/* Engine state text: starts a fixed 3-char gap after the dot
+		 * (dot right edge = PAD_X + 2. + 8.), NOT tied to the line-number
+		 * gutter -- so a fresh box does not leave it stuck to the dot.
+		 * "scsynth off" until the World is bound, then
+		 * "localhost:<port>" (" (auto)" when @port is 0) -- or, with
+		 * @serverstatus on, the live World counters instead (segments
+		 * drop from the right until the label fits). */
 		{
 			const Sc3EngineStatusLight st = Sc3Engine::instance().statusLight();
+			const double dot_right = PAD_X + 2. + 8.;
+			const double left = x->char_w > 0. ? dot_right + 3. * x->char_w : dot_right + 8.;
 			std::string label;
 			if (st.ready && x->serverstatus) {
 				std::vector<std::string> parts;
@@ -3709,7 +3712,7 @@ static void scmax_paint(t_scmax *x, t_object *view) {
 					snprintf(sr, sizeof(sr), "%.1fk", st.sampleRate / 1000.);
 					parts.push_back(sr);
 				}
-				const double left0 = x->gutter_w > 0. ? x->gutter_w : PAD_X + 2. + 8. + 8.;
+				const double left0 = left;
 				for (size_t n = parts.size(); n > 0; --n) {
 					label.clear();
 					for (size_t i = 0; i < n; ++i) {
@@ -3727,7 +3730,6 @@ static void scmax_paint(t_scmax *x, t_object *view) {
 			} else {
 				label = st.failed ? "failed" : (st.booting ? "booting" : "scsynth off");
 			}
-			const double left = x->gutter_w > 0. ? x->gutter_w : PAD_X + 2. + 8. + 8.;
 			double lw = 0., lh = 0.;
 			jgraphics_text_measure(g, label.c_str(), &lw, &lh);
 			if (!label.empty() && left + lw <= tx - 8.) {
