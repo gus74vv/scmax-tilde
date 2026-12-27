@@ -226,12 +226,14 @@ typedef struct _sc_code {
 	double gutter_w;            /* gutter width in px, recomputed by paint */
 	t_clock *autowrite_clock;   /* debounce del autowrite */
 	t_clock *autostart_clock;   /* deferred @autostart open */
-	t_clock *strip_clock;       /* 1 Hz title bar server strip refresh */
+	t_clock *status_clock;      /* 1 Hz server status / title refresh */
 
 	/* --- S5c: title bar and bracket matching ------------------------------ */
 	long titlebar;              /* 1 = top strip with "sclang" (default 1) */
 	long autostart;             /* 1 = open the engine automatically after creation (default 0) */
+	long serverstatus;          /* 1 = bottom bar with live World counters (default 0) */
 	double title_h;             /* strip height in px (0 = no bar) */
+	double serverstatus_h;     /* server status bar height in px (0 = no bar) */
 	long matchbrackets;         /* 1 = highlight the pair of the caret bracket */
 	t_jrgba matchcolor;         /* background of the bracket pair */
 	sc_code::BracketMatcher matcher; /* pareo con cache (sc_bracket.h, headless) */
@@ -828,7 +830,7 @@ static void scmax_close(t_scmax *x)
 	scmax_note(x, "close: engine closed");
 }
 
-static void scmax_index_refresh(t_scmax *x); /* defined below: 1 Hz check from strip_tick */
+static void scmax_index_refresh(t_scmax *x); /* defined below: 1 Hz check from status_tick */
 
 static void scmax_autostart_tick(t_scmax *x)
 {
@@ -836,13 +838,13 @@ static void scmax_autostart_tick(t_scmax *x)
 		scmax_open(x);
 }
 
-/* 1 Hz: index stamp check (throttled inside) + repaint so the title bar
- * strip shows live World counters. */
-static void scmax_strip_tick(t_scmax *x)
+/* 1 Hz: index stamp check (throttled inside) + repaint so the server
+ * status bar shows live World counters and the title bar state stays fresh. */
+static void scmax_status_tick(t_scmax *x)
 {
-	clock_fdelay(x->strip_clock, 1000.);
+	clock_fdelay(x->status_clock, 1000.);
 	if (x->created) scmax_index_refresh(x);
-	if (x->titlebar && x->created) jbox_redraw((t_jbox *)x);
+	if ((x->titlebar || x->serverstatus) && x->created) jbox_redraw((t_jbox *)x);
 }
 
 static void scmax_bang(t_scmax *x)
@@ -2780,6 +2782,8 @@ C74_EXPORT void ext_main(void *r) {
 	CLASS_ATTR_LONG(c, "titlebar", 0, t_scmax, titlebar);
 	CLASS_ATTR_LONG(c, "autostart", 0, t_scmax, autostart);
 	CLASS_ATTR_DEFAULT_SAVE(c, "autostart", 0, "0");
+	CLASS_ATTR_LONG(c, "serverstatus", 0, t_scmax, serverstatus);
+	CLASS_ATTR_DEFAULT_SAVE_PAINT(c, "serverstatus", 0, "0");
 	CLASS_ATTR_DEFAULT_SAVE_PAINT(c, "titlebar", 0, "1");
 
 	CLASS_ATTR_RGBA(c, "matchcolor", 0, t_scmax, matchcolor);
@@ -2945,7 +2949,7 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv) {
 	x->stop_clock = clock_new(x, (method)scmax_finish_stop);
 	x->pump_clock = clock_new(x, (method)scmax_pump_tick);
 	x->autostart_clock = clock_new(x, (method)scmax_autostart_tick);
-	x->strip_clock = clock_new(x, (method)scmax_strip_tick);
+	x->status_clock = clock_new(x, (method)scmax_status_tick);
 	x->pump_running = 0;
 	/* SPIKE: min size 320x120 decided, not yet enforced (no jbox min-size API). */
 
@@ -2984,7 +2988,9 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv) {
 	x->autowrite_clock = clock_new(x, (method)scmax_autowrite_tick);
 	x->titlebar = 1;
 	x->autostart = 0;
+	x->serverstatus = 0;
 	x->title_h = 0.;
+	x->serverstatus_h = 0.;
 	x->matchbrackets = 1;
 	/* S5e: width wrap on (it is the useful default) and evaluation blink on, with the
 	 * caret orange as the factory color (changed with @blinkcolor). */
@@ -3035,7 +3041,7 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv) {
 	jbox_ready((t_jbox *)x);
 	x->created = 1;
 	if (x->autostart) clock_delay(x->autostart_clock, 200);
-	clock_delay(x->strip_clock, 1000.);
+	clock_delay(x->status_clock, 1000.);
 	return x;
 }
 
@@ -3044,7 +3050,7 @@ static void scmax_free(t_scmax *x) {
 	scmax_pump_stop(x);
 	if (x->pump_clock) { object_free(x->pump_clock); x->pump_clock = NULL; }
 	if (x->autostart_clock) { object_free(x->autostart_clock); x->autostart_clock = NULL; }
-	if (x->strip_clock) { object_free(x->strip_clock); x->strip_clock = NULL; }
+	if (x->status_clock) { object_free(x->status_clock); x->status_clock = NULL; }
 	if (x->clock) { clock_unset(x->clock); object_free(x->clock); x->clock = NULL; }
 	if (x->stop_clock) { clock_unset(x->stop_clock); object_free(x->stop_clock); x->stop_clock = NULL; }
 	if (x->input_claimed) { Sc3Engine::instance().releaseInput(x); x->input_claimed = 0; }
@@ -3140,7 +3146,7 @@ static sc_code::ScrollMetrics scmax_metrics(t_scmax *x) {
 	 * Everything vertical from here down is measured INSIDE that area. S6c: the same goes
 	 * for the reserved bottom bar, so `ensure_line`/`clamp`/page up/down already keep the
 	 * caret ABOVE it (there is no extra clamp to forget). */
-	m.view_h = x->view_h - x->title_h - x->bar_h;
+	m.view_h = x->view_h - x->title_h - x->bar_h - x->serverstatus_h;
 	if (m.view_h < 0.)
 		m.view_h = 0.;
 	m.pad_y = PAD_Y;
@@ -3507,6 +3513,15 @@ static double scmax_bar_height(t_scmax *x) {
 	return (double)sc_code::bar_height(x->line_h);
 }
 
+/* Height of the server status bar: reserved like the autocomplete bar,
+ * same height; 0 with @serverstatus 0 or before the first paint measured
+ * the font. */
+static double scmax_serverstatus_height(t_scmax *x) {
+	if (!x->serverstatus || x->line_h <= 0.)
+		return 0.;
+	return (double)sc_code::bar_height(x->line_h);
+}
+
 /* What the bar shows: the signature of the call that contains the caret, or the one of
  * the name the caret is ON (clicking `Duty.kr` in the document shows the same as typing
  * it), or the constructor of a bare class call (`Ndef(` ⇒ `Ndef.new(key, object)`).
@@ -3616,6 +3631,55 @@ static void scmax_paint_bar(t_scmax *x, t_jgraphics *g, const t_rect &rect) {
 	}
 }
 
+static void scmax_paint_serverstatus(t_scmax *x, t_jgraphics *g, const t_rect &rect) {
+	if (x->serverstatus_h <= 0.)
+		return;
+	const double top = rect.height - x->serverstatus_h;
+	jgraphics_rectangle(g, 0., top, rect.width, x->serverstatus_h);
+	jgraphics_set_source_rgba(g, x->barcolor.red, x->barcolor.green, x->barcolor.blue, x->barcolor.alpha);
+	jgraphics_fill(g);
+	jgraphics_set_source_rgba(g, x->textcolor.red, x->textcolor.green, x->textcolor.blue, 0.12);
+	jgraphics_rectangle(g, 0., top, rect.width, 1.);
+	jgraphics_fill(g);
+	const Sc3EngineStatusLight st = Sc3Engine::instance().statusLight();
+	if (!st.ready)
+		return; /* metrics only when ready: the title bar carries the off state */
+	std::vector<std::string> parts;
+	char cpu[32];
+	std::snprintf(cpu, sizeof(cpu), "cpu %.0f%%/%.0f%%", st.avgCPU, st.peakCPU);
+	parts.push_back(cpu);
+	parts.push_back("u " + std::to_string(st.numUnits));
+	parts.push_back("s " + std::to_string(st.numGraphs));
+	parts.push_back("g " + std::to_string(st.numGroups));
+	parts.push_back("d " + std::to_string(st.numSynthDefs));
+	if (st.sampleRate > 0.) {
+		char sr[16];
+		std::snprintf(sr, sizeof(sr), "%.1fk", st.sampleRate / 1000.);
+		parts.push_back(sr);
+	}
+	const double left = scmax_text_x(x);
+	const double right = rect.width - (BAR_W + 2.);
+	if (right <= left)
+		return;
+	std::string label;
+	for (size_t n = parts.size(); n > 0; --n) {
+		label.clear();
+		for (size_t i = 0; i < n; ++i) {
+			if (i) label += " · ";
+			label += parts[i];
+		}
+		double lw = 0., lh = 0.;
+		jgraphics_text_measure(g, label.c_str(), &lw, &lh);
+		if (left + lw <= right) break;
+	}
+	if (label.empty())
+		return;
+	const double y = top + (x->serverstatus_h - x->line_h) * 0.5 + x->ascent;
+	jgraphics_set_source_rgba(g, x->textcolor.red, x->textcolor.green, x->textcolor.blue, 0.55);
+	jgraphics_move_to(g, left, y);
+	jgraphics_show_text(g, label.c_str());
+}
+
 static void scmax_paint(t_scmax *x, t_object *view) {
 	t_jgraphics *g = (t_jgraphics *)patcherview_get_jgraphics(view);
 	t_rect rect;
@@ -3649,6 +3713,7 @@ static void scmax_paint(t_scmax *x, t_object *view) {
 	 * reflow the wrap and make the caret jump). `scmax_metrics` subtracts it. */
 	scmax_index_refresh(x);
 	x->bar_h = scmax_bar_height(x);
+	x->serverstatus_h = scmax_serverstatus_height(x);
 	if (x->title_h > 0.) {
 		double r = x->bgcolor.red + 0.07, gg = x->bgcolor.green + 0.07, b = x->bgcolor.blue + 0.07;
 		if (r > 1.)
@@ -3682,51 +3747,31 @@ static void scmax_paint(t_scmax *x, t_object *view) {
 			jgraphics_set_source_rgba(g, ready ? 0.35 : 0.9, ready ? 0.8 : 0.25, ready ? 0.35 : 0.2, 1.);
 			jgraphics_fill(g);
 		}
-		/* Server strip: live World counters from Sc3EngineStatusLight, refreshed by
-		 * scmax_strip_tick (1 Hz). Centered between the dot and "SCLang";
-		 * segments drop from the right when the box is too narrow. */
+		/* Engine state text: starts where the line-number gutter ends (gutter_w;
+		 * with the gutter off, right after the dot). "scsynth off" until the
+		 * World is bound, then "localhost:<port>" (" (auto)" when @port is 0).
+		 * The metrics themselves live in the server status bar (below the
+		 * autocomplete bar), only when @serverstatus is on. */
 		{
 			const Sc3EngineStatusLight st = Sc3Engine::instance().statusLight();
-			std::vector<std::string> parts;
-			if (st.ready) {
-				char cpu[32];
-				std::snprintf(cpu, sizeof(cpu), "cpu %.0f%%/%.0f%%", st.avgCPU, st.peakCPU);
-				parts.push_back(cpu);
-				parts.push_back("u " + std::to_string(st.numUnits));
-				parts.push_back("s " + std::to_string(st.numGraphs));
-				parts.push_back("g " + std::to_string(st.numGroups));
-				parts.push_back("d " + std::to_string(st.numSynthDefs));
-				if (st.sampleRate > 0.) {
-					char sr[16];
-					std::snprintf(sr, sizeof(sr), "%.1fk", st.sampleRate / 1000.);
-					parts.push_back(sr);
-				}
+			std::string label;
+			if (st.ready && st.port > 0) {
+				label = "localhost:" + std::to_string(st.port);
+				if (x->port == 0)
+					label += " (auto)";
 			} else {
-				parts.push_back(st.failed ? "failed" : (st.booting ? "booting" : "server off"));
+				label = st.failed ? "failed" : (st.booting ? "booting" : "scsynth off");
 			}
-			const double left = PAD_X + 2. + 8. + 8.;
-			const double right = tx - 8.;
-			if (right > left) {
-				std::string label;
-				for (size_t n = parts.size(); n > 0; --n) {
-					label.clear();
-					for (size_t i = 0; i < n; ++i) {
-						if (i) label += " · ";
-						label += parts[i];
-					}
-					double lw = 0., lh = 0.;
-					jgraphics_text_measure(g, label.c_str(), &lw, &lh);
-					if (left + lw <= right) break;
-				}
-				if (!label.empty()) {
-					double lw = 0., lh = 0.;
-					jgraphics_text_measure(g, label.c_str(), &lw, &lh);
-					jgraphics_set_source_rgba(g, x->textcolor.red, x->textcolor.green, x->textcolor.blue, 0.4);
-					jgraphics_move_to(g, left, x->ascent + 1.);
-					jgraphics_show_text(g, label.c_str());
-				}
+			const double left = x->gutter_w > 0. ? x->gutter_w : PAD_X + 2. + 8. + 8.;
+			double lw = 0., lh = 0.;
+			jgraphics_text_measure(g, label.c_str(), &lw, &lh);
+			if (left + lw <= tx - 8.) {
+				jgraphics_set_source_rgba(g, x->textcolor.red, x->textcolor.green, x->textcolor.blue, 0.4);
+				jgraphics_move_to(g, left, x->ascent + 1.);
+				jgraphics_show_text(g, label.c_str());
 			}
 		}
+
 		jgraphics_set_source_rgba(g, x->textcolor.red, x->textcolor.green, x->textcolor.blue, 0.12);
 		jgraphics_rectangle(g, 0., x->title_h - 1., rect.width, 1.);
 		jgraphics_fill(g);
@@ -3771,7 +3816,7 @@ static void scmax_paint(t_scmax *x, t_object *view) {
 	double clip_w = rect.width - text_x - (BAR_W + 2.);
 	if (clip_w < 1.)
 		clip_w = 1.;
-	double clip_h = rect.height - x->title_h - x->bar_h;
+	double clip_h = rect.height - x->title_h - x->bar_h - x->serverstatus_h;
 	if (clip_h < 1.)
 		clip_h = 1.;
 	jgraphics_save(g);
@@ -3933,6 +3978,7 @@ static void scmax_paint(t_scmax *x, t_object *view) {
 
 	/* S6c: the reserved bar goes LAST, over the (already clipped) text. */
 	scmax_paint_bar(x, g, rect);
+	scmax_paint_serverstatus(x, g, rect);
 }
 
 static void scmax_getdrawparams(t_scmax *x, t_object *patcherview, t_jboxdrawparams *params) {
@@ -4511,7 +4557,7 @@ static void scmax_autoscroll_drag(t_scmax *x, t_pt *pt) {
 	if (x->line_h <= 0. || x->view_h <= 0.)
 		return;
 	const double top = x->title_h + PAD_Y;
-	const double bottom = x->view_h - x->bar_h - PAD_Y;
+	const double bottom = x->view_h - x->bar_h - x->serverstatus_h - PAD_Y;
 	if (pt->y >= top && pt->y <= bottom)
 		return;
 	const sc_code::ScrollMetrics m = scmax_metrics(x);
@@ -4727,6 +4773,10 @@ static long scmax_mousedown(t_scmax *x, t_object *patcherview, t_pt pt, long mod
 	/* S6c: the bottom bar is not text. A click there moves NOTHING (the caret stays where
 	 * it is, which is the point of reserving it) and the drag that may follow is ignored
 	 * with the same flag. */
+	if (x->serverstatus_h > 0. && pt.y >= x->view_h - x->serverstatus_h) {
+		x->bar_grab = 1;
+		return 0;
+	}
 	if (x->bar_h > 0. && pt.y >= x->view_h - x->bar_h) {
 		x->bar_grab = 1;
 		return 0;

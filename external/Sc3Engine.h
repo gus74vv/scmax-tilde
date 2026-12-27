@@ -148,6 +148,7 @@ struct Sc3EngineStatusLight {
 	bool booting = false;
 	bool failed = false;
 	long bootMs = 0;
+	int port = 0; // effective World UDP port (0 = not bound yet)
 	double sampleRate = 0.0;
 	long numUnits = 0;
 	long numGraphs = 0;

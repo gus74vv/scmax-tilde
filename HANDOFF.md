@@ -198,6 +198,25 @@ raro en Max.) Solo nombres limpios, sin variantes “for Powerline”.
   `#*metodo` de la página de clase se descartó a pedido: para eso se
   usa `⌘⇧D` sobre la clase directamente.
 
+## Server status (branch `feat/server-status`, 27-dic-2026)
+
+La antigua mode-line del title bar (métricas de scsynth) se movió a una
+bar nueva, **server status**: `@serverstatus` (default **0**, `DEFAULT_SAVE_PAINT`),
+dibujada **debajo** de la bar de autocompletado, reservada como `bar_h`
+(descuenta de `scmax_metrics`/clip, alto `bar_height`), fondo `barcolor`,
+métricas solo cuando ready (vacía en off) y segmentos que caen de la derecha
+si el box es angosto. Title bar: dot rojo/verde + texto que empieza donde
+termina el gutter (`gutter_w`; sin gutter, tras el dot): `scsynth off` (antes
+`server off`), `booting`/`failed`, y booteado `localhost:<port>` con
+` (auto)` solo si `@port` es 0. El puerto efectivo entró a
+`Sc3EngineStatusLight` (atómico `Impl::port`, set en `bootSequence`, reset en
+`release`) para no llamar `status()` completo desde paint. `strip_clock` →
+`status_clock`/`scmax_status_tick` (repaint si `titlebar || serverstatus`).
+Gates verdes: binario + `make -C external test` + bundle instalado
+(`check_bundle.sh --self-contained` OK). **Verificación en Max pendiente**:
+title bar sin métricas, `@serverstatus 1` muestra la bar bajo la de
+completado con métricas, texto `localhost:<port> (auto)` al bootear.
+
 ## Próximos pasos (en orden)
 
 1. **Probar en Max** (patch nuevo, sin `sc3~`/`sc_code`): [HECHO — ver Estado]

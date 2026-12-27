@@ -623,6 +623,7 @@ struct Sc3Engine::Impl {
 	std::atomic<double> cpuAvg {0.0};
 	std::atomic<double> cpuPeak {0.0};
 	std::atomic<double> sampleRate {0.0}; // mirror of st.sampleRate (set once at boot)
+	std::atomic<int> port {0}; // mirror of st.port (set once the socket is bound)
 	// 3.3: World time accounting. Updated on every advance (audio or pump) so
 	// that, when the DSP is switched off, the pump knows how far behind it is and
 	// does not jump.
@@ -1102,6 +1103,7 @@ struct Sc3Engine::Impl {
 				cfg.port = (int)ntohs(bound.sin_port);
 		}
 		st.port = cfg.port;
+		port.store(cfg.port);
 		::setenv("SC3_WORLD_PORT", std::to_string(cfg.port).c_str(), 1);
 		if (verbose)
 			std::fprintf(stderr, "[info] World UDP 127.0.0.1:%d (pedido %d)\n",
@@ -1694,6 +1696,7 @@ void Sc3Engine::teardown()
 	s.pending.clear(); // bundles scheduled by a World that no longer exists
 	s.pendingBytes = 0;
 	s.units.store(0);
+	s.port.store(0);
 	s.bootMs.store(0);
 	s.lastAdvanceNs.store(0);
 	s.pumpedBlocks.store(0);
@@ -1808,6 +1811,7 @@ Sc3EngineStatusLight Sc3Engine::statusLight() const
 	lt.booting = (boot == kBootBooting);
 	lt.failed = (boot == kBootFailed);
 	lt.bootMs = s.bootMs.load();
+	lt.port = s.port.load();
 	lt.sampleRate = s.sampleRate.load();
 	lt.numUnits = s.units.load();
 	lt.numGraphs = s.graphs.load();
