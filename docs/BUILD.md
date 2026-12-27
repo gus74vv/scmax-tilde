@@ -1,20 +1,21 @@
 # Build — scmax~
 
-## Prerequisitos (mismos que `../sc`)
+## Prerequisites
 
 - macOS Apple Silicon, Xcode Command Line Tools.
-- Max 9 con el paquete **max-sdk** instalado:
+- Max 9 with the **max-sdk** package installed:
   `~/Documents/Max 9/Packages/max-sdk/source/max-sdk-base`.
-- SuperCollider 3.14.1 en `/Applications/SuperCollider.app` (**solo build-time**:
-  de ahí sale el payload que viaja dentro del `.mxo`).
-- `../sc/vendor/supercollider/build` ya compilado (se *lee* desde
-  `external/sc.mk` vía `SC_ROOT ?= ../../sc/vendor/supercollider`). El
-  runtime no lo necesita: el bundle es self-contained.
+- SuperCollider 3.14.1 at `/Applications/SuperCollider.app` (**build-time
+  only**: the payload shipped inside the `.mxo` is staged from it).
+- A pre-built vendored SuperCollider at `vendor/supercollider` (pinned
+  Version-3.14.1; clone and build once, see [`vendor/PIN.md`](../vendor/PIN.md)).
+  It is *read* from `external/sc.mk` via `SC_ROOT ?= ../vendor/supercollider`.
+  The runtime does not need it: the bundle is self-contained.
 
-## Binario suelto
+## Bare binary
 
 ```sh
-python3 tools/gen_scmax.py          # regenerar external/scmax.cpp
+python3 tools/gen_scmax.py          # regenerate external/scmax.cpp
 cd external && make build/scmax~    # -> external/build/scmax~
 ```
 
@@ -22,38 +23,38 @@ cd external && make build/scmax~    # -> external/build/scmax~
 
 ```sh
 ./external/build.sh                 # -> ~/Documents/Max 9/Packages/scmax/
-SCMAX_PKGDIR=/tmp/scmax ./external/build.sh   # otro destino
+SCMAX_PKGDIR=/tmp/scmax ./external/build.sh   # different destination
 ```
 
-`build.sh`: libsndfile desde SC.app → `make build/scmax~` → arma el `.mxo`
+`build.sh`: libsndfile from SC.app → `make build/scmax~` → build the `.mxo`
 → `scripts/stage_bundle.sh` (payload: class library, `.scx`, sounds,
-`SCMaxCompat`, `licenses`, libsndfile) → firma ad-hoc + verificación →
-copia el package a `Packages/scmax/` (externals + help + licenses +
-package-info.json). `phase1/compat/SCMaxCompat` y `licenses/` viven en
-este repo (verbatim desde `../sc`); el build solo *lee* de `../sc` el
-vendor SC compilado.
+`SCMaxCompat`, `licenses`, libsndfile) → ad-hoc signing + verification →
+copy the package to `Packages/scmax/` (externals + help + licenses +
+package-info.json). `phase1/compat/SCMaxCompat` and `licenses/` live in
+this repo (verbatim from `../sc`); the build only *reads* the pre-built
+vendored SC.
 
 ## Gates
 
 ```sh
-make -C external test               # gate headless (sin Max)
+make -C external test               # headless gate (no Max)
 external/check_bundle.sh ~/Documents/Max\ 9/Packages/scmax/externals/scmax~.mxo arm64 11.0 --self-contained
 python3 external/check_flat_symbols.py ~/Documents/Max\ 9/Packages/scmax/externals/scmax~.mxo/Contents/MacOS/scmax~
 ```
 
-- `make test`: `engine_test` (48 kHz y 44.1 kHz), `multi_test`,
-  `threadbus_logic_test`, `selfcontained_test` y los 16 tests de editor
-  (`editor_test`) — portados verbatim desde `../sc @ e67ee56`.
-- `check_bundle.sh`: una sola slice (arm64), minos, firma ad-hoc que
-  verifica, sin dependencias fuera de macOS/Max/bundle, payload completo.
-- `check_flat_symbols.py`: símbolos planos que Max debe exportar.
+- `make test`: `engine_test` (48 kHz and 44.1 kHz), `multi_test`,
+  `threadbus_logic_test`, `selfcontained_test` and the 16 editor tests
+  (`editor_test`) — ported verbatim from `../sc @ e67ee56`.
+- `check_bundle.sh`: a single slice (arm64), minos, ad-hoc signature that
+  verifies, no dependencies outside macOS/Max/the bundle, complete payload.
+- `check_flat_symbols.py`: flat symbols Max must export.
 
 ## Troubleshooting
 
-| Síntoma | Causa probable |
+| Symptom | Likely cause |
 |---|---|
-| `missing ../../sc/vendor/supercollider/build` | El vendor de `../sc` no está compilado |
-| `no Max SDK at …` | Falta el paquete max-sdk o `MAX_SDK` mal puesto |
-| `missing Frameworks/libsndfile.dylib` | Correr `make Frameworks/libsndfile.dylib` en `external/` |
-| `redefinition of 'ps_free'` en `jpatcher_syms.c` | Se compiló en C++; debe ser C (ya está en el Makefile) |
-| El help no refleja un cambio en `../sc` | Regenerar con `python3 tools/make_help.py` y rebuild |
+| `missing ../vendor/supercollider/build` | The vendored SC is not built |
+| `no Max SDK at …` | Missing max-sdk package or wrong `MAX_SDK` |
+| `missing Frameworks/libsndfile.dylib` | Run `make Frameworks/libsndfile.dylib` in `external/` |
+| `redefinition of 'ps_free'` in `jpatcher_syms.c` | Compiled as C++; it must be C (already in the Makefile) |
+| Help does not reflect a change in `../sc` | Regenerate with `python3 tools/make_help.py` and rebuild |
