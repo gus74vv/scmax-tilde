@@ -232,9 +232,9 @@ gap fija de 3 `char_w` tras el borde derecho del dot
 de `gutter_w` ni del número de líneas (fallback `dot_right + 8.` si
 `char_w <= 0`). Aplica igual al chequeo de ancho de `@serverstatus`
 (`left0 = left`). Binario + `make -C external test` + bundle instalados
-y gate `check_bundle.sh --self-contained` verdes. **Verificación visual
-en Max pendiente**: crear un `[scmax~]` y comprobar que `scsynth off`
-queda separado del dot y que el gutter/texto no se movieron.
+y gate `check_bundle.sh --self-contained` verdes. **Verificado en Max**
+(27-dic-2026): `scsynth off` queda separado del dot y el gutter/texto no
+se movieron.
 
 ## Próximos pasos (en orden)
 
