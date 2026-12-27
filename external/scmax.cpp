@@ -284,6 +284,7 @@ static const double kFadeSeconds = 0.008;
 static const double kStopDelayMs = 40.0; /* > kFadeSeconds, with margin */
 
 /* --- engine half (sc3_tilde.cpp body, renamed) ------------------ */
+/* 3.3: World pump with DSP off (defined next to dsp64; open/close use them) */
 static void scmax_pump_start(t_scmax *x);
 static void scmax_pump_stop(t_scmax *x);
 
@@ -1235,6 +1236,7 @@ static void scmax_flush(t_scmax *x)
 		if (now != x->boot_seen) {
 			Sc3EngineStatus st = eng.status(); /* full status: once per transition */
 			x->boot_seen = now;
+			if (x->created) jbox_redraw((t_jbox *)x); /* engine dot: red -> green */
 			if (now == 2) {
 				scmax_post(x, "open: boot ready in %ld ms", st.bootMs);
 				scmax_report_status(x);
