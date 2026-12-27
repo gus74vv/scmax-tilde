@@ -562,6 +562,27 @@ struct Sc3Engine::Impl {
 		bool print;
 	};
 	std::deque<Job> queue;
+	// Enqueue or drop (P1-11 backpressure). Returns false when the queue is
+	// full: the new job is discarded and the drop is reported on `err`, so the
+	// caller does not notify the worker for a job that never landed.
+	bool enqueueJob(const std::string &code, const std::string &setup, bool print)
+	{
+		{
+			std::lock_guard<std::mutex> lk(mtx);
+			if (queue.size() >= (size_t)kMaxPendingEvals) {
+				droppedEvals.fetch_add(1);
+				std::lock_guard<std::mutex> lk2(outMtx);
+				err += "Sc3Engine: eval dropped: queue full (" +
+				       std::to_string(kMaxPendingEvals) +
+				       " pending); sclang is busy or stuck\n";
+				if (err.size() > kMaxTextBuffer)
+					err.erase(0, err.size() - kMaxTextBuffer);
+				return false;
+			}
+			queue.push_back({code, setup, print});
+		}
+		return true;
+	}
 	bool stop = false;
 	bool bootDone = false;
 	bool bootOk = false;
@@ -571,6 +592,7 @@ struct Sc3Engine::Impl {
 	// cannot mean "idle").
 	std::atomic<bool> evalRunning {false};
 	std::atomic<long long> evalStartMs {0};
+	std::atomic<long> droppedEvals {0}; // jobs refused by enqueueJob's cap
 	// owners, not a counter. `open(x)` / `release(x)` are idempotent per
 	// owner, so the same `sc3~` cannot inflate the count (a plain ++/-- did: on the
 	// "failed boot → open again" path the count drifted, the last `close` did not
@@ -1686,6 +1708,11 @@ long Sc3Engine::queuedJobs() const
 	return (long)s.queue.size();
 }
 
+long Sc3Engine::droppedEvals() const
+{
+	return m->droppedEvals.load();
+}
+
 long Sc3Engine::evalBusyMs() const
 {
 	if (!m->evalRunning.load())
@@ -1739,11 +1766,8 @@ void Sc3Engine::eval(const std::string &code)
 	Impl &s = *m;
 	if (code.empty())
 		return;
-	{
-		std::lock_guard<std::mutex> lk(s.mtx);
-		s.queue.push_back({code, std::string(), true});
-	}
-	s.cv.notify_all();
+	if (s.enqueueJob(code, std::string(), true))
+		s.cv.notify_all();
 }
 
 void Sc3Engine::evalSilent(const std::string &code)
@@ -1751,10 +1775,7 @@ void Sc3Engine::evalSilent(const std::string &code)
 	Impl &s = *m;
 	if (code.empty())
 		return;
-	{
-		std::lock_guard<std::mutex> lk(s.mtx);
-		s.queue.push_back({code, std::string(), false});
-	}
+	s.enqueueJob(code, std::string(), false);
 }
 
 void Sc3Engine::evalWithSetup(const std::string &setup, const std::string &code)
@@ -1762,11 +1783,8 @@ void Sc3Engine::evalWithSetup(const std::string &setup, const std::string &code)
 	Impl &s = *m;
 	if (code.empty())
 		return;
-	{
-		std::lock_guard<std::mutex> lk(s.mtx);
-		s.queue.push_back({code, setup, true});
-	}
-	s.cv.notify_all();
+	if (s.enqueueJob(code, setup, true))
+		s.cv.notify_all();
 }
 
 // Takes from `buf` up to maxChars (at a \n when possible) and returns that.

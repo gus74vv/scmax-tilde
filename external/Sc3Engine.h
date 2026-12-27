@@ -197,6 +197,12 @@ public:
 	static constexpr long kEvalStuckMs = 10000;
 	long evalBusyMs() const; // ms the running eval has been going (0 = idle)
 	bool evalStuck() const;  // evalBusyMs() > kEvalStuckMs
+	// Backpressure: at most this many evals wait for the worker. Beyond it the
+	// NEW eval is dropped (not the ones already queued) and reported on the
+	// `error` outlet — a hung eval must not let the user enqueue dozens that
+	// would run in sequence when (if) it returns.
+	static constexpr long kMaxPendingEvals = 32;
+	long droppedEvals() const; // evals dropped by the cap above (cumulative)
 
 	// --- sclang: enqueue only (the worker runs it) ---------------------------
 	// eval() prints the result like the IDE post window (`-> value`);

@@ -241,9 +241,12 @@ evidencia en el review). **Lote P1-editor 4/5/6 hecho (26-dic-2026)**: indent de
 `tools/gen_scmax.py`; gate `make -C external test` + binario + bundle verdes
 (verificación en Max pendiente). Al regenerar se detectó que P1-4/5/6 estaban
 editados a mano en el generado: se portaron a `gen_scmax.py` (mismo diff
-final, regeneración sin regresión). Pendiente: P1-7 (editor:
-`Buffer::ensure_lines`/undo), P1 motor (9/10/11: `statusLight`, polling del
-worker, backpressure de evals), luego P2
+final, regeneración sin regresión). **P1-11 hecho (26-dic-2026)**: backpressure en la cola de evals —
+`Impl::enqueueJob` con tope `kMaxPendingEvals = 32`, descarte del job
+nuevo + aviso en `err` y contador `droppedEvals()`; test headless de flood
+de 400 en `engine_test`. Gates `make -C external test` + binario + bundle
+verdes. Pendiente: P1-7 (editor: `Buffer::ensure_lines`/undo), P1 motor
+9/10 (`statusLight`, polling del worker), luego P2
 (verificación de `tools/gen_scmax.py`, objetos `.o` en `external/Makefile`).
 Al cerrar cada lote, marcar el hallazgo como implementado en el propio
 `docs/OPTIMIZATION-REVIEW.md`.

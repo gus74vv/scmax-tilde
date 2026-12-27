@@ -72,8 +72,8 @@ El highlight ya tiene la infraestructura incremental (`Highlight::ensure` con `s
 ### 10. El worker hace polling cada 2 ms y llama `tick()` en vacío
 `Sc3Engine.cpp:1483-1505`: `cv.wait_for(..., 2ms)` + `client->tick()` en cada iteración, aunque no haya jobs. Eso es ~500 `tick()`/s en idle. **Propuesta:** medir qué hace `tick()` en idle; si no procesa nada sin jobs, esperar sin timeout y solo hacer `tick()` tras un job (o tras el boot). Riesgo: si `tick()` alimenta algo periódico, hay que dejarlo explícito.
 
-### 11. Cola de evals sin backpressure
-`Sc3Engine::eval*` (`Sc3Engine.cpp:1726-1760`) hace `push_back` sin límite. Si un eval se cuelga (el caso `stuck` que ya detectan), el usuario puede encolar decenas de evals que se ejecutarán en secuencia cuando —si— vuelva. **Propuesta:** tope de jobs pendientes (p. ej. 32) con descarte + aviso en `error`, coherente con el watchdog existente.
+### 11. Cola de evals sin backpressure ✅ Implementado (26-dic-2026)
+`Sc3Engine::eval*` (`Sc3Engine.cpp:1726-1760`) hacía `push_back` sin límite. Si un eval se cuelga (el caso `stuck` que ya detectan), el usuario puede encolar decenas de evals que se ejecutarán en secuencia cuando —si— vuelva. **Implementado:** `Impl::enqueueJob` con tope `kMaxPendingEvals = 32` (mismo número que `drainOsc`); al llenarse se descarta el job NUEVO (los ya encolados no se tocan), se cuenta en `droppedEvals()` y se reporta en el buffer `err` (outlet `error`). Los tres `eval*` pasan por el helper; `evalSilent` conserva su no-notify (el worker sondea a 2 ms). Test headless en `engine_test`: flood de 400 evals → `queuedJobs ≤ 32`, 368 descartes, drain a idle y aviso en `error`. Gates `make -C external test` + binario + bundle (`check_bundle.sh --self-contained`) verdes.
 
 ---
 

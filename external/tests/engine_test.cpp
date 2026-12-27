@@ -638,6 +638,28 @@ int main(int argc, char **argv)
 		eng.takePost();
 	}
 
+	// --- P1-11: backpressure on the eval queue. A flood must not grow the
+	// queue past kMaxPendingEvals; the excess is dropped (and reported on
+	// `err`) instead of running in sequence after a stuck eval returns. -----
+	{
+		const long droppedBefore = eng.droppedEvals();
+		for (int i = 0; i < 400; ++i)
+			eng.evalSilent("1 + 1;");
+		check(eng.queuedJobs() <= Sc3Engine::kMaxPendingEvals,
+		      std::string("eval flood capped at kMaxPendingEvals (queuedJobs=") +
+		          std::to_string(eng.queuedJobs()) + ")");
+		check(eng.droppedEvals() > droppedBefore,
+		      std::string("excess evals dropped, not queued (dropped=") +
+		          std::to_string(eng.droppedEvals() - droppedBefore) + ")");
+		for (int i = 0; i < 3000 && (eng.queuedJobs() > 0 || eng.evalBusyMs() > 0); ++i)
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		check(eng.queuedJobs() == 0 && eng.evalBusyMs() == 0,
+		      "the accepted evals drain and the worker goes idle");
+		const std::string errs = eng.takeError();
+		check(errs.find("eval dropped") != std::string::npos,
+		      "the drop is reported on the error outlet");
+	}
+
 	eng.release();
 	check(!eng.isReady(), "release() left the engine closed");
 
