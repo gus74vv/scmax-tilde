@@ -1100,9 +1100,11 @@ t = patch(t, 'static void scmax_paint(t_scmax *x, t_object *view) {',
 t = patch(t, 'm.view_h = x->view_h - x->title_h - x->bar_h;', 'm.view_h = x->view_h - x->title_h - x->bar_h - x->serverstatus_h;', 1)
 t = patch(t, 'x->bar_h = scmax_bar_height(x);', 'x->bar_h = scmax_bar_height(x);\n\tx->serverstatus_h = scmax_serverstatus_height(x);', 1)
 t = patch(t, 'double clip_h = rect.height - x->title_h - x->bar_h;', 'double clip_h = rect.height - x->title_h - x->bar_h - x->serverstatus_h;', 1)
+t = patch(t, 'jgraphics_rectangle(g, x->gutter_w - 1., x->title_h, 1., rect.height - x->title_h - x->bar_h);', 'jgraphics_rectangle(g, x->gutter_w - 1., x->title_h, 1., rect.height - x->title_h - x->bar_h - x->serverstatus_h);', 1)
+t = patch(t, '\tconst double top = rect.height - x->bar_h;', '\tconst double top = rect.height - x->bar_h - x->serverstatus_h;', 1)
 t = patch(t, '\tscmax_paint_bar(x, g, rect);', '\tscmax_paint_bar(x, g, rect);\n\tscmax_paint_serverstatus(x, g, rect);', 1)
 t = patch(t, 'const double bottom = x->view_h - x->bar_h - PAD_Y;', 'const double bottom = x->view_h - x->bar_h - x->serverstatus_h - PAD_Y;', 1)
-t = patch(t, '\tif (x->bar_h > 0. && pt.y >= x->view_h - x->bar_h) {', '\tif (x->serverstatus_h > 0. && pt.y >= x->view_h - x->serverstatus_h) {\n\t\tx->bar_grab = 1;\n\t\treturn 0;\n\t}\n\tif (x->bar_h > 0. && pt.y >= x->view_h - x->bar_h) {', 1)
+t = patch(t, '\tif (x->bar_h > 0. && pt.y >= x->view_h - x->bar_h) {', '\tif (x->serverstatus_h > 0. && pt.y >= x->view_h - x->serverstatus_h) {\n\t\tx->bar_grab = 1;\n\t\treturn 0;\n\t}\n\tif (x->bar_h > 0. && pt.y >= x->view_h - x->bar_h - x->serverstatus_h) {', 1)
 assert 'scmax_paint_serverstatus' in t and 'scmax_serverstatus_height' in t
 
 # Cursor by zone: pointing hand on the engine dot, arrow on the rest of

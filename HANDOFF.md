@@ -213,17 +213,16 @@ termina el gutter (`gutter_w`; sin gutter, tras el dot): `scsynth off` (antes
 `release`) para no llamar `status()` completo desde paint. `strip_clock` →
 `status_clock`/`scmax_status_tick` (repaint si `titlebar || serverstatus`).
 Gates verdes: binario + `make -C external test` + bundle instalado
-(`check_bundle.sh --self-contained` OK). **BUG reportado en Max (27-dic-2026,
-pendiente de arreglar tras compactar)**: con `@serverstatus 1` la bar de
-server status **reemplaza** a la de autocompletado en vez de dibujarse debajo.
-Causa probable: `scmax_paint_bar` ancla su `top` a `rect.height - bar_h`
-(borde inferior) y `scmax_paint_serverstatus` pinta después sobre el mismo
-lugar (`rect.height - serverstatus_h`). Fix esperado (en `tools/gen_scmax.py`):
-`top` de la bar de autocompletado = `rect.height - bar_h - serverstatus_h`
-(la bar de status queda en el borde inferior), y el guard de `mousedown` de
-la bar de autocompletado igual (`view_h - bar_h - serverstatus_h`).
+(`check_bundle.sh --self-contained` OK). **BUG corregido (27-dic-2026)**: con
+`@serverstatus 1` la bar de server status **reemplazaba** a la de
+completado. Causa: `scmax_paint_bar` anclaba su `top` a `rect.height - bar_h`
+(borde inferior) y la bar de status pintaba después sobre el mismo lugar.
+Fix en `tools/gen_scmax.py` (3 líneas en el generado): `top` de la bar de
+completado = `rect.height - bar_h - serverstatus_h` (la de status queda en
+el borde inferior), guard de `mousedown` igual (`view_h - bar_h -
+serverstatus_h`) y la línea separadora del gutter descuenta `serverstatus_h`.
 **Verificación en Max pendiente**:
-title bar sin métricas, `@serverstatus 1` muestra la bar bajo la de
+title bar sin métricas, `@serverstatus 1` muestra la bar **debajo** de la de
 completado con métricas, texto `localhost:<port> (auto)` al bootear.
 
 ## Próximos pasos (en orden)

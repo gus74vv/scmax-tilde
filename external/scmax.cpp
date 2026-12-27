@@ -3554,7 +3554,7 @@ static bool scmax_bar_model(t_scmax *x, sc_code::BarModel *out) {
 static void scmax_paint_bar(t_scmax *x, t_jgraphics *g, const t_rect &rect) {
 	if (x->bar_h <= 0.)
 		return;
-	const double top = rect.height - x->bar_h;
+	const double top = rect.height - x->bar_h - x->serverstatus_h;
 	jgraphics_rectangle(g, 0., top, rect.width, x->bar_h);
 	jgraphics_set_source_rgba(g, x->barcolor.red, x->barcolor.green, x->barcolor.blue, x->barcolor.alpha);
 	jgraphics_fill(g);
@@ -3946,7 +3946,7 @@ static void scmax_paint(t_scmax *x, t_object *view) {
 	 * while scrolling). */
 	if (x->gutter_w > 0.) {
 		jgraphics_set_source_rgba(g, x->textcolor.red, x->textcolor.green, x->textcolor.blue, 0.10);
-		jgraphics_rectangle(g, x->gutter_w - 1., x->title_h, 1., rect.height - x->title_h - x->bar_h);
+		jgraphics_rectangle(g, x->gutter_w - 1., x->title_h, 1., rect.height - x->title_h - x->bar_h - x->serverstatus_h);
 		jgraphics_fill(g);
 
 		char num[16];
@@ -4777,7 +4777,7 @@ static long scmax_mousedown(t_scmax *x, t_object *patcherview, t_pt pt, long mod
 		x->bar_grab = 1;
 		return 0;
 	}
-	if (x->bar_h > 0. && pt.y >= x->view_h - x->bar_h) {
+	if (x->bar_h > 0. && pt.y >= x->view_h - x->bar_h - x->serverstatus_h) {
 		x->bar_grab = 1;
 		return 0;
 	}
