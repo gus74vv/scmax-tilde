@@ -777,9 +777,7 @@ assert "if (x->created) jbox_redraw" in t, "redraw guard not applied"
 # @autostart (default 0): open the engine automatically after creation.
 # Deferred by a clock so it runs after jbox_ready / attr_dictionary_process.
 t = patch(t, 'long titlebar;              /* 1 = top strip with "sclang" (default 1) */',
-              'long titlebar;              /* 1 = top strip with "sclang" (default 1) */\n\tlong autostart;             /* 1 = open the engine automatically after creation (default 0) */\n\tlong serverstatus;          /* 1 = bottom bar with live World counters (default 0) */', 1)
-t = patch(t, '\tdouble title_h;             /* strip height in px (0 = no bar) */',
-              '\tdouble title_h;             /* strip height in px (0 = no bar) */\n\tdouble serverstatus_h;     /* server status bar height in px (0 = no bar) */', 1)
+              'long titlebar;              /* 1 = top strip with "sclang" (default 1) */\n\tlong autostart;             /* 1 = open the engine automatically after creation (default 0) */\n\tlong serverstatus;          /* 1 = title bar shows live World counters instead of localhost:port (default 0) */', 1)
 t = patch(t, '\tt_clock *autowrite_clock;   /* debounce del autowrite */',
               '\tt_clock *autowrite_clock;   /* debounce del autowrite */\n\tt_clock *autostart_clock;   /* deferred @autostart open */\n\tt_clock *status_clock;      /* 1 Hz server status / title refresh */', 1)
 t = patch(t, 'static void scmax_bang(t_scmax *x)', """static void scmax_index_refresh(t_scmax *x); /* defined below: 1 Hz check from status_tick */
@@ -790,8 +788,8 @@ static void scmax_autostart_tick(t_scmax *x)
 \t\tscmax_open(x);
 }
 
-/* 1 Hz: index stamp check (throttled inside) + repaint so the server
- * status bar shows live World counters and the title bar state stays fresh. */
+/* 1 Hz: index stamp check (throttled inside) + repaint so the title bar
+ * state stays fresh (incl. the @serverstatus counters when on). */
 static void scmax_status_tick(t_scmax *x)
 {
 \tclock_fdelay(x->status_clock, 1000.);
@@ -803,7 +801,6 @@ static void scmax_bang(t_scmax *x)""", 1)
 t = patch(t, '\tx->pump_clock = clock_new(x, (method)scmax_pump_tick);',
               '\tx->pump_clock = clock_new(x, (method)scmax_pump_tick);\n\tx->autostart_clock = clock_new(x, (method)scmax_autostart_tick);\n\tx->status_clock = clock_new(x, (method)scmax_status_tick);', 1)
 t = patch(t, '\tx->titlebar = 1;', '\tx->titlebar = 1;\n\tx->autostart = 0;\n\tx->serverstatus = 0;', 1)
-t = patch(t, '\tx->title_h = 0.;', '\tx->title_h = 0.;\n\tx->serverstatus_h = 0.;', 1)
 t = patch(t, '\tjbox_ready((t_jbox *)x);\n\tx->created = 1;',
               '\tjbox_ready((t_jbox *)x);\n\tx->created = 1;\n\tif (x->autostart) clock_delay(x->autostart_clock, 200);\n\tclock_delay(x->status_clock, 1000.);', 1)
 t = patch(t, 'if (x->pump_clock) { object_free(x->pump_clock); x->pump_clock = NULL; }',
@@ -1037,13 +1034,38 @@ t = patch(t, """\t\tjgraphics_move_to(g, tx, x->ascent + 1.);
 \t\t}
 \t\t/* Engine state text: starts where the line-number gutter ends (gutter_w;
 \t\t * with the gutter off, right after the dot). "scsynth off" until the
-\t\t * World is bound, then "localhost:<port>" (" (auto)" when @port is 0).
-\t\t * The metrics themselves live in the server status bar (below the
-\t\t * autocomplete bar), only when @serverstatus is on. */
+\t\t * World is bound, then "localhost:<port>" (" (auto)" when @port is 0)
+\t\t * -- or, with @serverstatus on, the live World counters instead
+\t\t * (segments drop from the right until the label fits). */
 \t\t{
 \t\t\tconst Sc3EngineStatusLight st = Sc3Engine::instance().statusLight();
 \t\t\tstd::string label;
-\t\t\tif (st.ready && st.port > 0) {
+\t\t\tif (st.ready && x->serverstatus) {
+\t\t\t\tstd::vector<std::string> parts;
+\t\t\t\tchar cpu[32];
+\t\t\t\tsnprintf(cpu, sizeof(cpu), "cpu %.0f%%/%.0f%%", st.avgCPU, st.peakCPU);
+\t\t\t\tparts.push_back(cpu);
+\t\t\t\tparts.push_back("u " + std::to_string(st.numUnits));
+\t\t\t\tparts.push_back("s " + std::to_string(st.numGraphs));
+\t\t\t\tparts.push_back("g " + std::to_string(st.numGroups));
+\t\t\t\tparts.push_back("d " + std::to_string(st.numSynthDefs));
+\t\t\t\tif (st.sampleRate > 0.) {
+\t\t\t\t\tchar sr[16];
+\t\t\t\t\tsnprintf(sr, sizeof(sr), "%.1fk", st.sampleRate / 1000.);
+\t\t\t\t\tparts.push_back(sr);
+\t\t\t\t}
+\t\t\t\tconst double left0 = x->gutter_w > 0. ? x->gutter_w : PAD_X + 2. + 8. + 8.;
+\t\t\t\tfor (size_t n = parts.size(); n > 0; --n) {
+\t\t\t\t\tlabel.clear();
+\t\t\t\t\tfor (size_t i = 0; i < n; ++i) {
+\t\t\t\t\t\tif (i) label += " · ";
+\t\t\t\t\t\tlabel += parts[i];
+\t\t\t\t\t}
+\t\t\t\t\tdouble lw = 0., lh = 0.;
+\t\t\t\t\tjgraphics_text_measure(g, label.c_str(), &lw, &lh);
+\t\t\t\t\tif (left0 + lw <= tx - 8.) break;
+\t\t\t\t}
+\t\t\t} else if (st.ready && st.port > 0) {
 \t\t\t\tlabel = "localhost:" + std::to_string(st.port);
 \t\t\t\tif (x->port == 0)
 \t\t\t\t\tlabel += " (auto)";
@@ -1053,7 +1075,7 @@ t = patch(t, """\t\tjgraphics_move_to(g, tx, x->ascent + 1.);
 \t\t\tconst double left = x->gutter_w > 0. ? x->gutter_w : PAD_X + 2. + 8. + 8.;
 \t\t\tdouble lw = 0., lh = 0.;
 \t\t\tjgraphics_text_measure(g, label.c_str(), &lw, &lh);
-\t\t\tif (left + lw <= tx - 8.) {
+\t\t\tif (!label.empty() && left + lw <= tx - 8.) {
 \t\t\t\tjgraphics_set_source_rgba(g, x->textcolor.red, x->textcolor.green, x->textcolor.blue, 0.4);
 \t\t\t\tjgraphics_move_to(g, left, x->ascent + 1.);
 \t\t\t\tjgraphics_show_text(g, label.c_str());
@@ -1088,24 +1110,9 @@ t = patch(t, """\t\tif (now != x->boot_seen) {
 \t\t\tif (x->created) jbox_redraw((t_jbox *)x); /* engine dot: red -> green */""", 1)
 assert 'Engine state dot' in t
 
-# Server status bar: live World counters, BELOW the autocomplete bar, only
-# when @serverstatus is on (default off). Reserved like the autocomplete bar
-# (scmax_metrics / clip subtract serverstatus_h), same height, same bar
-# background; empty when the engine is not ready (the title bar carries the
-# off/booting/failed state). Metrics only, segments drop from the right.
-t = patch(t, 'return (double)sc_code::bar_height(x->line_h);\n}',
-              'return (double)sc_code::bar_height(x->line_h);\n}\n\n/* Height of the server status bar: reserved like the autocomplete bar,\n * same height; 0 with @serverstatus 0 or before the first paint measured\n * the font. */\nstatic double scmax_serverstatus_height(t_scmax *x) {\n\tif (!x->serverstatus || x->line_h <= 0.)\n\t\treturn 0.;\n\treturn (double)sc_code::bar_height(x->line_h);\n}', 1)
-t = patch(t, 'static void scmax_paint(t_scmax *x, t_object *view) {',
-              'static void scmax_paint_serverstatus(t_scmax *x, t_jgraphics *g, const t_rect &rect) {\n\tif (x->serverstatus_h <= 0.)\n\t\treturn;\n\tconst double top = rect.height - x->serverstatus_h;\n\tjgraphics_rectangle(g, 0., top, rect.width, x->serverstatus_h);\n\tjgraphics_set_source_rgba(g, x->barcolor.red, x->barcolor.green, x->barcolor.blue, x->barcolor.alpha);\n\tjgraphics_fill(g);\n\tjgraphics_set_source_rgba(g, x->textcolor.red, x->textcolor.green, x->textcolor.blue, 0.12);\n\tjgraphics_rectangle(g, 0., top, rect.width, 1.);\n\tjgraphics_fill(g);\n\tconst Sc3EngineStatusLight st = Sc3Engine::instance().statusLight();\n\tif (!st.ready)\n\t\treturn; /* metrics only when ready: the title bar carries the off state */\n\tstd::vector<std::string> parts;\n\tchar cpu[32];\n\tstd::snprintf(cpu, sizeof(cpu), "cpu %.0f%%/%.0f%%", st.avgCPU, st.peakCPU);\n\tparts.push_back(cpu);\n\tparts.push_back("u " + std::to_string(st.numUnits));\n\tparts.push_back("s " + std::to_string(st.numGraphs));\n\tparts.push_back("g " + std::to_string(st.numGroups));\n\tparts.push_back("d " + std::to_string(st.numSynthDefs));\n\tif (st.sampleRate > 0.) {\n\t\tchar sr[16];\n\t\tstd::snprintf(sr, sizeof(sr), "%.1fk", st.sampleRate / 1000.);\n\t\tparts.push_back(sr);\n\t}\n\tconst double left = scmax_text_x(x);\n\tconst double right = rect.width - (BAR_W + 2.);\n\tif (right <= left)\n\t\treturn;\n\tstd::string label;\n\tfor (size_t n = parts.size(); n > 0; --n) {\n\t\tlabel.clear();\n\t\tfor (size_t i = 0; i < n; ++i) {\n\t\t\tif (i) label += " · ";\n\t\t\tlabel += parts[i];\n\t\t}\n\t\tdouble lw = 0., lh = 0.;\n\t\tjgraphics_text_measure(g, label.c_str(), &lw, &lh);\n\t\tif (left + lw <= right) break;\n\t}\n\tif (label.empty())\n\t\treturn;\n\tconst double y = top + (x->serverstatus_h - x->line_h) * 0.5 + x->ascent;\n\tjgraphics_set_source_rgba(g, x->textcolor.red, x->textcolor.green, x->textcolor.blue, 0.55);\n\tjgraphics_move_to(g, left, y);\n\tjgraphics_show_text(g, label.c_str());\n}\n\nstatic void scmax_paint(t_scmax *x, t_object *view) {', 1)
-t = patch(t, 'm.view_h = x->view_h - x->title_h - x->bar_h;', 'm.view_h = x->view_h - x->title_h - x->bar_h - x->serverstatus_h;', 1)
-t = patch(t, 'x->bar_h = scmax_bar_height(x);', 'x->bar_h = scmax_bar_height(x);\n\tx->serverstatus_h = scmax_serverstatus_height(x);', 1)
-t = patch(t, 'double clip_h = rect.height - x->title_h - x->bar_h;', 'double clip_h = rect.height - x->title_h - x->bar_h - x->serverstatus_h;', 1)
-t = patch(t, 'jgraphics_rectangle(g, x->gutter_w - 1., x->title_h, 1., rect.height - x->title_h - x->bar_h);', 'jgraphics_rectangle(g, x->gutter_w - 1., x->title_h, 1., rect.height - x->title_h - x->bar_h - x->serverstatus_h);', 1)
-t = patch(t, '\tconst double top = rect.height - x->bar_h;', '\tconst double top = rect.height - x->bar_h - x->serverstatus_h;', 1)
-t = patch(t, '\tscmax_paint_bar(x, g, rect);', '\tscmax_paint_bar(x, g, rect);\n\tscmax_paint_serverstatus(x, g, rect);', 1)
-t = patch(t, 'const double bottom = x->view_h - x->bar_h - PAD_Y;', 'const double bottom = x->view_h - x->bar_h - x->serverstatus_h - PAD_Y;', 1)
-t = patch(t, '\tif (x->bar_h > 0. && pt.y >= x->view_h - x->bar_h) {', '\tif (x->serverstatus_h > 0. && pt.y >= x->view_h - x->serverstatus_h) {\n\t\tx->bar_grab = 1;\n\t\treturn 0;\n\t}\n\tif (x->bar_h > 0. && pt.y >= x->view_h - x->bar_h - x->serverstatus_h) {', 1)
-assert 'scmax_paint_serverstatus' in t and 'scmax_serverstatus_height' in t
+# @serverstatus (default 0) only changes the title bar legend: live World
+# counters instead of "localhost:<port> (auto)" when ready. No extra bar,
+# no reserved height; the 1 Hz status_clock repaint keeps it fresh.
 
 # Cursor by zone: pointing hand on the engine dot, arrow on the rest of
 # the title bar, I-beam only over the text area. mouseenter alone only

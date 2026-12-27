@@ -200,30 +200,25 @@ raro en Max.) Solo nombres limpios, sin variantes “for Powerline”.
 
 ## Server status (branch `feat/server-status`, 27-dic-2026)
 
-La antigua mode-line del title bar (métricas de scsynth) se movió a una
-bar nueva, **server status**: `@serverstatus` (default **0**, `DEFAULT_SAVE_PAINT`),
-dibujada **debajo** de la bar de autocompletado, reservada como `bar_h`
-(descuenta de `scmax_metrics`/clip, alto `bar_height`), fondo `barcolor`,
-métricas solo cuando ready (vacía en off) y segmentos que caen de la derecha
-si el box es angosto. Title bar: dot rojo/verde + texto que empieza donde
-termina el gutter (`gutter_w`; sin gutter, tras el dot): `scsynth off` (antes
-`server off`), `booting`/`failed`, y booteado `localhost:<port>` con
-` (auto)` solo si `@port` es 0. El puerto efectivo entró a
-`Sc3EngineStatusLight` (atómico `Impl::port`, set en `bootSequence`, reset en
-`release`) para no llamar `status()` completo desde paint. `strip_clock` →
-`status_clock`/`scmax_status_tick` (repaint si `titlebar || serverstatus`).
-Gates verdes: binario + `make -C external test` + bundle instalado
-(`check_bundle.sh --self-contained` OK). **BUG corregido (27-dic-2026)**: con
-`@serverstatus 1` la bar de server status **reemplazaba** a la de
-completado. Causa: `scmax_paint_bar` anclaba su `top` a `rect.height - bar_h`
-(borde inferior) y la bar de status pintaba después sobre el mismo lugar.
-Fix en `tools/gen_scmax.py` (3 líneas en el generado): `top` de la bar de
-completado = `rect.height - bar_h - serverstatus_h` (la de status queda en
-el borde inferior), guard de `mousedown` igual (`view_h - bar_h -
-serverstatus_h`) y la línea separadora del gutter descuenta `serverstatus_h`.
-**Verificación en Max pendiente**:
-title bar sin métricas, `@serverstatus 1` muestra la bar **debajo** de la de
-completado con métricas, texto `localhost:<port> (auto)` al bootear.
+La antigua mode-line del title bar (métricas de scsynth) quedó como
+**server status** en la title bar: `@serverstatus` (default **0**,
+`DEFAULT_SAVE_PAINT`) reemplaza la leyenda `localhost:<port> (auto)` por las
+métricas vivas (`cpu · u · s · g · d · sampleRate`, segmentos que caen de la
+derecha si no entran entre el gutter y `sclang`). Sin bar inferior ni altura
+reservada. El estado off sigue en la title bar (`scsynth off` antes
+`server off`, `booting`/`failed`) y el dot rojo/verde; el texto empieza
+donde termina el gutter (`gutter_w`; sin gutter, tras el dot). El puerto
+efectivo entró a `Sc3EngineStatusLight` (atómico `Impl::port`, set en
+`bootSequence`, reset en `release`) para no llamar `status()` completo desde
+paint. `strip_clock` → `status_clock`/`scmax_status_tick` (repaint 1 Hz si
+`titlebar || serverstatus`). Historia: la primera versión dibujaba una bar
+inferior debajo de la de completado (27-dic-2026); quedó estética
+reprobada y se reemplazó por la leyenda de la title bar (mismo día, sin bar
+inferior). Gates verdes: binario + `make -C external test` + bundle instalado
+(`check_bundle.sh --self-contained` OK). **Verificación en Max pendiente**:
+title bar sin métricas con `@serverstatus 0`, con `@serverstatus 1` la
+leyenda pasa a métricas al bootear (y sin bar inferior), `scsynth off` en
+off.
 
 ## Próximos pasos (en orden)
 
