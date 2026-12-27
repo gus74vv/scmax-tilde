@@ -11,3 +11,9 @@ external/Frameworks/
 # python
 __pycache__/
 *.pyc
+
+# development-only notes (kept locally, not for the public repo)
+HANDOFF.md
+IDEAS.md
+AGENTS.md
+docs/OPTIMIZATION-REVIEW.md
