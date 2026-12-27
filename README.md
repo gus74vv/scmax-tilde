@@ -16,6 +16,8 @@ patch does not depend on anything else running on the machine.
         └─ one shared engine: every [scmax~] serves its own bus range
 ```
 
+![scmax~ in Max: the editor evaluates `{ SinOsc.ar([440, 442], 0, 0.2) }.play;` and the audio outlet feeds `mc.dac~`](docs/screenshot.png)
+
 ## Requirements
 
 * **macOS 11 or newer, Apple Silicon (arm64).**
@@ -31,7 +33,7 @@ The machine that runs the object does not need SuperCollider installed. The
 HID tables — together with its own copy of libsndfile, so the engine boots on
 a Mac that has never seen the SC IDE. Building needs an installation (the
 payload is staged from `/Applications/SuperCollider.app`) and a pre-built
-vendored SuperCollider in `../sc/vendor/supercollider/build`.
+vendored SuperCollider in `vendor/supercollider` (see [`vendor/PIN.md`](vendor/PIN.md)).
 
 ## Quick start
 
