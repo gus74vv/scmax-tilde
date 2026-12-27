@@ -228,8 +228,9 @@ lote, con consentimiento explícito por lote. **Lote 1 hecho (26-dic-2026)**:
 P0-1 (tope 32 paquetes / 64 KB en `drainOsc`, `Sc3Engine.cpp`) y P0-3
 (pasada única ganancia+pico en `scmax_perform64` vía `tools/gen_scmax.py`)
 — gate `make -C external test` verde, bundle reinstalado y gate de bundle
-verde; marcados ✅ en el review. Pendiente: P0-2 (`copyToHistory`, medir
-primero con `multi_test`), luego P1 (editor: indent/completado/wrap/buffer;
+verde; marcados ✅ en el review. **P0 cerrado**: P0-2 (`copyToHistory`) medido 26-dic-2026 y descartado
+(doble escritura 0.80 µs/bloque vs 0.40 µs única = 0.03% del presupuesto;
+evidencia en el review). Pendiente: P1 (editor: indent/completado/wrap/buffer;
 motor: `statusLight`, polling del worker, backpressure de evals), luego P2
 (verificación de `tools/gen_scmax.py`, objetos `.o` en `external/Makefile`).
 Al cerrar cada lote, marcar el hallazgo como implementado en el propio

@@ -17,10 +17,13 @@ Tope de 32 paquetes / 64 KB por bloque (`kDrainOscMaxPackets`/`kDrainOscMaxBytes
 
 **Propuesta:** tope de paquetes/bytes por `advanceLocked` (p. ej. 32 paquetes o 64 KB); lo que quede se drena en el siguiente bloque. Mismo criterio que ya aplica `pumpWhenIdle` con su `budgetMs` — el audio debería tener el suyo.
 
-### 2. `copyToHistory()` escribe cada bus dos veces bajo `copyMtx`
+### 2. `copyToHistory()` escribe cada bus dos veces bajo `copyMtx` — ❌ Medido y descartado (26-dic-2026)
+Microbenchmark scratch (fuera del repo, `-O2`, `served=64`, `histFrames=4096`, bloque de 64): doble escritura **0.80 µs/bloque** vs escritura única **0.40 µs/bloque**; lectura en dos tramos igual que contigua (0.10 µs). Ahorro de 0.4 µs = **0.03% del presupuesto de bloque** (1333 µs @48 kHz) y `copyMtx` queda tomado ~0.8 µs. No vale tocar el diseño de `hist`/`pullChunk` por eso: se mantiene la doble escritura.
+
+`Sc3Engine.cpp:838-860` (estado original, sin cambios):
 `Sc3Engine.cpp:838-860`: por bloque, para `served` buses (hasta 64), hace `memcpy` + `memset` + segundo `memcpy` a `+histFrames`, todo con `copyMtx` tomado. Eso bloquea a `pullChunk` (que lee `hist`) durante la escritura completa, y duplica el trabajo.
 
-La doble escritura existe para que cualquier ventana de `histFrames` sea contigua. La alternativa: escritura única y, en `pullChunk`, copiar en dos tramos cuando la ventana cruza el borde del anillo. Mueve el costo del path de escritura (bajo lock, por bloque) al path de lectura (por instancia, sin lock si se hace fuera de `copyMtx`). **Propuesta:** medir primero con `multi_test`; si el lock se acorta, vale.
+La doble escritura existe para que cualquier ventana de `histFrames` sea contigua. La alternativa: escritura única y, en `pullChunk`, copiar en dos tramos cuando la ventana cruza el borde del anillo. Mueve el costo del path de escritura (bajo lock, por bloque) al path de lectura (por instancia, sin lock si se hace fuera de `copyMtx`). **Propuesta:** medir primero con `multi_test`; si el lock se acorta, vale. → Medida: el lock se acortaría 0.4 µs/bloque; descartado (ver arriba).
 
 ### 3. `perform64`: dos pasadas completas por bloque ✅ Implementado (26-dic-2026)
 Pasada única ganancia+pico (pico post-ganancia, rampa escalar igual que antes) vía parche en `tools/gen_scmax.py`; si `!ok` solo avanza la rampa, sin tocar buffers. Gate `make -C external test` verde y bundle reinstalado.
