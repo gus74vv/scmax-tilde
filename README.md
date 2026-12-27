@@ -139,4 +139,9 @@ Edit `tools/make_help.py` and regenerate — do not hand-edit the `.maxhelp`.
 
 ## License
 
-GPL-3.0-only.
+GPL-3.0-only — see [LICENSE](LICENSE). The engine links SuperCollider's statics
+(`libsclang`, `libscsynth`) and carries its class library, UGens and sounds, which are
+GPL-3.0, plus libsndfile (LGPL-2.1) and the libraries those link. Their notices travel with
+the bundle: `licenses/` is inside `scmax~.mxo/Contents/Resources/` and in the release zip, and
+`licenses/README.md` maps each component to its license and file. Sources are published with
+every release.
