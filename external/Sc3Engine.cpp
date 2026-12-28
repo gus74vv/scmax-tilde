@@ -1021,7 +1021,10 @@ struct Sc3Engine::Impl {
 				// Window already rendered: is it still alive in the history?
 				// (copyMtx held: maxLag update is serialized with the render.)
 				const uint64_t lag = cur - pos;
-				if ((long)lag > maxLag.load(std::memory_order_relaxed))
+				// pos == 0 is a cursor that has not been reset yet (first pull
+				// before dsp64's resetCursor): its lag is the stream age, not
+				// drift. The underrun jump below still applies to it.
+				if (pos != 0 && (long)lag > maxLag.load(std::memory_order_relaxed))
 					maxLag.store((long)lag, std::memory_order_relaxed);
 				if (lag > (uint64_t)histFrames) {
 					underruns.fetch_add(1, std::memory_order_relaxed);

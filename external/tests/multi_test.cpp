@@ -251,6 +251,12 @@ int main(int argc, char **argv)
 		check(eng.maxLagSamples() >= 5120, "maxLag recorded the 5120-sample lag (" + std::to_string(eng.maxLagSamples()) + ")");
 		const bool after = eng.pull(stale, 2, 1, o, 64);
 		check(after, "after the jump to the present the cursor reads again");
+		// A fresh cursor (pos == 0, never reset) jumps to the present too, but
+		// its lag is the stream age, not drift: maxLag must not move.
+		Sc3AudioCursor fresh;
+		const long lagBefore = eng.maxLagSamples();
+		check(!eng.pull(fresh, 2, 1, o, 64), "a fresh cursor jumps to the present");
+		check(eng.maxLagSamples() == lagBefore, "fresh-cursor lag is not recorded in maxLag");
 		eng.eval("y.free; y = nil;");
 	}
 
