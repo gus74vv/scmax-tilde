@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-only
-# build.sh — scmax~ spike: builds scmax~.mxo (editor + engine, self-contained
-# payload) and installs it in the Max Library (SCMAX_OUTDIR overrides).
+# build.sh — builds scmax~.mxo (editor + engine, self-contained payload)
+# and installs the package in ~/Documents/Max 9/Packages (SCMAX_PKGDIR overrides).
 #   ./build.sh
 set -euo pipefail
 
@@ -13,6 +13,7 @@ MAXSDK="${MAX_SDK:-$HOME/Documents/Max 9/Packages/max-sdk/source/max-sdk-base}"
 PKGDIR="${SCMAX_PKGDIR:-$HOME/Documents/Max 9/Packages}"
 MINOS="${SC3_MINOS:-11.0}"
 ARCH="${SC3_ARCH:-arm64}"
+SCROOT="${SC_ROOT:-../vendor/supercollider}"
 VER="${SCMAX_VERSION:-$(sed -n 's/^#define SCMAX_VERSION "\(.*\)"/\1/p' scmax.cpp)}"
 BUILD="$HERE/build"
 BIN="$BUILD/scmax~"
@@ -21,16 +22,16 @@ BUNDLE="$STAGE/externals/scmax~.mxo"
 
 [[ -d "$MAXSDK/c74support/max-includes" ]] || {
   echo "ERROR: no Max SDK at $MAXSDK (MAX_SDK?)" >&2; exit 1; }
-[[ -d ../vendor/supercollider/build ]] || {
-  echo "ERROR: missing ../vendor/supercollider/build (build-time only; see vendor/PIN.md)" >&2; exit 1; }
+[[ -d "$SCROOT/build" ]] || {
+  echo "ERROR: missing $SCROOT/build (build-time only; see vendor/PIN.md)" >&2; exit 1; }
 
 echo "== scmax~ v$VER"
 echo "   SDK : $MAXSDK"
-echo "   SC  : ../vendor/supercollider (build-time only)"
+echo "   SC  : $SCROOT (build-time only)"
 echo "   arch: $ARCH (minos $MINOS) -> $PKGDIR/scmax"
 
-make -s "$HERE/Frameworks/libsndfile.dylib" MAX_SDK="$MAXSDK"
-make -s build/scmax~ MAX_SDK="$MAXSDK" SC3_ARCH="$ARCH" SC3_MINOS="$MINOS"
+make -s "$HERE/Frameworks/libsndfile.dylib" MAX_SDK="$MAXSDK" SC_ROOT="$SCROOT"
+make -s build/scmax~ MAX_SDK="$MAXSDK" SC_ROOT="$SCROOT" SC3_ARCH="$ARCH" SC3_MINOS="$MINOS"
 
 rm -rf "$STAGE"
 mkdir -p "$BUNDLE/Contents/MacOS"

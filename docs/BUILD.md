@@ -9,8 +9,9 @@
   only**: the payload shipped inside the `.mxo` is staged from it).
 - A pre-built vendored SuperCollider at `vendor/supercollider` (pinned
   Version-3.14.1; clone and build once, see [`vendor/PIN.md`](../vendor/PIN.md)).
-  It is *read* from `external/sc.mk` via `SC_ROOT ?= ../vendor/supercollider`.
-  The runtime does not need it: the bundle is self-contained.
+  It is *read* via `SC_ROOT` (default `../vendor/supercollider`), honoured
+  by both `external/sc.mk` and `external/build.sh`; override with
+  `SC_ROOT=<path>`. The runtime does not need it: the bundle is self-contained.
 
 ## Bare binary
 
@@ -24,6 +25,7 @@ cd external && make build/scmax~    # -> external/build/scmax~
 ```sh
 ./external/build.sh                 # -> ~/Documents/Max 9/Packages/scmax/
 SCMAX_PKGDIR=/tmp/scmax ./external/build.sh   # different destination
+SC_ROOT=/path/to/supercollider ./external/build.sh   # different vendored SC
 ```
 
 `build.sh`: libsndfile from SC.app → `make build/scmax~` → build the `.mxo`
@@ -53,8 +55,8 @@ python3 external/check_flat_symbols.py ~/Documents/Max\ 9/Packages/scmax/externa
 
 | Symptom | Likely cause |
 |---|---|
-| `missing ../vendor/supercollider/build` | The vendored SC is not built |
+| `missing $SC_ROOT/build` | The vendored SC is not built (default `../vendor/supercollider`) |
 | `no Max SDK at …` | Missing max-sdk package or wrong `MAX_SDK` |
 | `missing Frameworks/libsndfile.dylib` | Run `make Frameworks/libsndfile.dylib` in `external/` |
 | `redefinition of 'ps_free'` in `jpatcher_syms.c` | Compiled as C++; it must be C (already in the Makefile) |
-| Help does not reflect a change in `../sc` | Regenerate with `python3 tools/make_help.py` and rebuild |
+| Help does not reflect a change in `upstream/` | Regenerate with `python3 tools/make_help.py` and rebuild |
