@@ -55,6 +55,7 @@ cp -R ../licenses "$STAGE/licenses"
 mkdir -p "$STAGE/help"
 cp help/scmax~.maxhelp "$STAGE/help/scmax~.maxhelp"
 
+mkdir -p "$PKGDIR"
 rm -rf "$PKGDIR/scmax"
 cp -R "$STAGE" "$PKGDIR/scmax"
 
