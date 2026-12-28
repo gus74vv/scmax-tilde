@@ -29,9 +29,11 @@ for 0.x releases (breaking changes may still occur).
 ### Fixed
 
 - Package metadata: `package-info.json` website points to
-  `gus74vv/scmax-tilde` and lists only `aarch64` (the build is
-  arm64-only); `Info.plist` text is in English with the
-  `GPL-3.0-only` identifier.
+  `gus74vv/scmax-tilde`; `Info.plist` text is in English with the
+  `GPL-3.0-only` identifier. Restored `x64` alongside `aarch64` in
+  the declared platforms — Max 9 rejects an `aarch64`-only list
+  ("64-bit architecture unsupported") even though the binary is
+  arm64-only.
 
 ## [0.2.1] - 2026-12-28 (pre-release)
 
