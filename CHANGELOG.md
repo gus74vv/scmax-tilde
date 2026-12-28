@@ -1,0 +1,55 @@
+# Changelog
+
+All notable changes to `scmax~` are documented here. The format is based
+on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
+project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
+for 0.x releases (breaking changes may still occur).
+
+## [Unreleased]
+
+### Added
+
+- Context-menu **Regenerate index**: rewrites the call-aid index from the
+  current VM state (the index still writes itself when missing).
+- Manual smoke checklist in `docs/SMOKE.md` for release verification
+  in Max.
+- `CHANGELOG.md` and a CI workflow that checks `external/scmax.cpp`
+  is in sync with `tools/gen_scmax.py` and runs the editor tests.
+
+### Changed
+
+- `external/build.sh` honours `SC_ROOT` (default
+  `../vendor/supercollider`), like `external/sc.mk`.
+- Development notes (`docs/SPIKE.md`, `docs/PROVENANCE.md`) are now
+  local-only; public docs are `README.md`, `docs/BUILD.md`,
+  `docs/MESSAGES.md` and `docs/SMOKE.md`.
+
+### Fixed
+
+- Package metadata: `package-info.json` website points to
+  `gus74vv/scmax-tilde` and lists only `aarch64` (the build is
+  arm64-only); `Info.plist` text is in English with the
+  `GPL-3.0-only` identifier.
+
+## [0.2.1] - 2026-12-28 (pre-release)
+
+### Fixed
+
+- Completion pool is populated on the first keystroke (class names
+  were missing until a dot was typed and deleted).
+
+### Added
+
+- Clicking the title bar outside the status dot toggles
+  `@serverstatus` (live server counters on/off; default stays 0).
+- `webhelp` / `⌘⇧D` prefers the local SCDoc-rendered HTML under
+  `~/Library/Application Support/SuperCollider/Help`, falling back
+  to online `doc.sccode.org`.
+
+## [0.2.0] - 2026-12-27 (pre-release)
+
+First public pre-release: `sc3~` (engine) and `sc_code` (editor)
+merged into a single `scmax~` box — eval and audio in one object,
+per-instance buses on a shared engine, title bar with engine state,
+local-first `webhelp`, and the headless test gate ported from
+sc3-tilde.

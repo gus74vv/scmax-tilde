@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  gen-and-editor-tests:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      # external/scmax.cpp is generated; fail if it drifts from
+      # tools/gen_scmax.py. external/ide_themes.h is regenerated from
+      # the local SC IDE config (absent on a runner -> empty table),
+      # so it is restored instead of checked.
+      - name: Regenerate and check external/scmax.cpp is in sync
+        run: |
+          python3 tools/gen_scmax.py
+          git diff --exit-code -- external/scmax.cpp
+          git checkout -- external/ide_themes.h
+
+      # Pure C++ editor core tests: no Max, no SuperCollider needed.
+      - name: Editor tests
+        run: make -C external editor_test
