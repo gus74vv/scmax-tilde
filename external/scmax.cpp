@@ -415,7 +415,8 @@ static std::string scmax_strip_result_marks(const std::string &text)
 static void scmax_emit_plain(void *outlet, const std::string &text)
 {
 	/* Selector-less: one symbol per chunk, exactly like scmax_emit_text
-	 * but with outlet_anything(outlet, NULL, ...) — no `post` to route. */
+	 * but with outlet_list (outlet_anything needs a real selector —
+	 * NULL segfaults in typedmess_lookup_quiet). No `post` to route. */
 	if (!outlet || text.empty())
 		return;
 	size_t pos = 0;
@@ -434,7 +435,7 @@ static void scmax_emit_plain(void *outlet, const std::string &text)
 		buf[n] = '\0';
 		t_atom a;
 		atom_setsym(&a, gensym(buf));
-		outlet_anything(outlet, NULL, 1, &a);
+		outlet_list(outlet, NULL, 1, &a);
 		pos = end;
 	}
 }
