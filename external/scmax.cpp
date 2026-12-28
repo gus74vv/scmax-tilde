@@ -4014,15 +4014,18 @@ static void scmax_paste(t_scmax *x) {
 	x->buf->insert_text(text); /* replaces the selection if there is one (a single undo step) */
 }
 
-/* --- Online help for the class / method under the caret (SC IDE's ⌘D is
+/* --- Help for the class / method under the caret (SC IDE's ⌘D is
  * not usable here: in Max ⌘D duplicates the object, so the chord never
  * reaches `key`). Classes: identifier starting with an uppercase letter.
  * Methods: a lowercase identifier (caret on the method, whatever the
  * receiver) opens the global method index `Overviews/Methods.html#<name>`
  * — like the SC IDE's Cmd+D, which lists every class defining that method,
  * with no class binding. Validated against the class index when it is
- * loaded. The browser is the system default (`open`); no HelpBrowser /
- * engine needed. `help` message: `help` = word at caret, `help <Class>` /
+ * loaded. Local first: the SCDoc-rendered HTML under ~/Library/Application
+ * Support/SuperCollider/Help when present; otherwise the online
+ * doc.sccode.org page (no SuperCollider / no generated help => online).
+ * The browser is the system default (`open`); no HelpBrowser / engine
+ * needed. `help` message: `help` = word at caret, `help <Class>` /
  * `help <method>` (or `help <Class>.<method>`: the method part only) =
  * explicit. */
 static void scmax_word_bounds(const std::string &text, int caret, int *b, int *e)
@@ -4056,6 +4059,27 @@ static bool scmax_open_url(t_scmax *x, const std::string &url)
 	return true;
 }
 
+/* Local SC IDE help: the rendered HTML SCDoc generates under
+ * ~/Library/Application Support/SuperCollider/Help. Returns true when the
+ * file exists (and is opened), false when it does not — the caller then
+ * falls back online. `rel` is relative to the Help dir. */
+static bool scmax_open_local_help(t_scmax *x, const std::string &rel, const std::string &fragment)
+{
+	const char *home = getenv("HOME");
+	if (!home || !home[0])
+		return false;
+	const std::string path = std::string(home) + "/Library/Application Support/SuperCollider/Help/" + rel;
+	struct stat st;
+	if (stat(path.c_str(), &st) != 0 || !S_ISREG(st.st_mode))
+		return false;
+	std::string url = "file://";
+	for (char c : path)
+		url += (c == ' ' ? "%20" : std::string(1, c));
+	url += fragment;
+	scmax_open_url(x, url);
+	return true;
+}
+
 static void scmax_open_help(t_scmax *x, const std::string &name)
 {
 	if (name.empty()) {
@@ -4076,7 +4100,8 @@ static void scmax_open_help(t_scmax *x, const std::string &name)
 			}
 		}
 	}
-	scmax_open_url(x, "https://doc.sccode.org/Classes/" + name + ".html");
+	if (!scmax_open_local_help(x, "Classes/" + name + ".html", ""))
+		scmax_open_url(x, "https://doc.sccode.org/Classes/" + name + ".html");
 }
 
 static void scmax_open_method_help(t_scmax *x, const std::string &method)
@@ -4095,7 +4120,8 @@ static void scmax_open_method_help(t_scmax *x, const std::string &method)
 			}
 		}
 	}
-	scmax_open_url(x, "https://doc.sccode.org/Overviews/Methods.html#" + method);
+	if (!scmax_open_local_help(x, "Overviews/Methods.html", "#" + method))
+		scmax_open_url(x, "https://doc.sccode.org/Overviews/Methods.html#" + method);
 }
 
 static void scmax_help_at_caret(t_scmax *x)
