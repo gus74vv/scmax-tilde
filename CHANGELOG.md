@@ -5,7 +5,7 @@ on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 for 0.x releases (breaking changes may still occur).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-28
 
 ### Added
 
@@ -13,6 +13,24 @@ for 0.x releases (breaking changes may still occur).
   `post` selector) with the `-> ` result marker stripped, so `postln`
   data can be routed to other Max objects without `[route]`/`[regexp]`.
   The Max console mirror is unaffected; `error` outlet unchanged.
+- `info` reports the audio history size (`histFrames`) and the largest
+  cursor lag observed (`maxLag`), in samples.
+
+### Changed (optimization pass — audio history path)
+
+- `copyToHistory` writes one copy per bus per block (the previous double
+  write, `histFrames` apart, is gone); `pullChunk` reads windows that
+  cross the history boundary in two segments. Measured in Max: `hist`
+  segment 24.1 → 9.3 µs/block, `pull` 32.4 → 16.2 µs/block.
+- Lazy-zero for untouched buses: `copyToHistory` no longer `memset`s the
+  62 served buses no UGen wrote; a per-bus block-validity ring
+  (`histValid`) lets `pullChunk` emit silence for invalid blocks per
+  block segment, never stale data. Idle CPU with the server booted:
+  3–4% → 1% (Max meter).
+- `histFrames` stays at 4096: measured `maxLag` of 1536 samples (24
+  blocks) with two instances running, above the 1024-frame window, so a
+  smaller history would have underrun. `maxLag` ignores unreset
+  (`pos == 0`) startup cursors, whose lag is stream age, not drift.
 
 ## [0.3.0] - 2026-12-28
 

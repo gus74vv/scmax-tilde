@@ -167,7 +167,7 @@ t = patch(t, """ *   - evaluation: emits `eval <code>` (ONE symbol) to the `sc3~
  * between.""",
               """ *   - evaluation: DIRECT call to Sc3Engine (no outlet, no `sc3~` in the
  *     patch). The engine half of this file is the body of `sc3_tilde.cpp`.""")
-t = patch(t, '#define SC_CODE_VERSION "0.9.14"', '#define SCMAX_VERSION "0.3.0"')
+t = patch(t, '#define SC_CODE_VERSION "0.9.14"', '#define SCMAX_VERSION "0.4.0"')
 t = patch(t, '#define SC_TITLE_TEXT "sclang"', '#define SC_TITLE_TEXT "SCLang"')
 # Auto-generate the index when missing (merged object: the engine is in-process,
 # unlike sc_code which could only emit through the outlet). State field + init.
