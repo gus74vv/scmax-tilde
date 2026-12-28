@@ -14,3 +14,6 @@ external/Frameworks/
 # python
 __pycache__/
 *.pyc
+
+# release artifacts (tools/release.sh)
+dist/
