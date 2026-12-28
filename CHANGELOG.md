@@ -34,6 +34,8 @@ for 0.x releases (breaking changes may still occur).
   the declared platforms — Max 9 rejects an `aarch64`-only list
   ("64-bit architecture unsupported") even though the binary is
   arm64-only.
+- Index generation reports as `scmax~ index:` instead of the leftover
+  `sc_code index:` branding from the pre-merge editor.
 
 ## [0.2.1] - 2026-12-28 (pre-release)
 
