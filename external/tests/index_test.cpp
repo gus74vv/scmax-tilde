@@ -344,7 +344,7 @@ int main(int argc, char **argv) {
 		check_has("writes superclass records", code, "\"@super \"");
 		check_has("strips the implicit this", code, "copyToEnd(1)");
 		check_has("iterates the class library", code, "Class.allClasses.do");
-		check_has("reports what it did", code, "sc_code index: ");
+		check_has("reports what it did", code, "scmax~ index: ");
 		check_bool("is one expression (eval takes one)", code.find("(\n") != std::string::npos, true);
 
 		/* A path with quotes or backslashes must not break the SC string. */

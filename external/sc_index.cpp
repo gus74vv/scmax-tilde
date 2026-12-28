@@ -217,7 +217,7 @@ var t = Main.elapsedTime;
 var n = 0;
 var out = File(path, "w");
 if (out.isNil or: { out.isOpen.not }) {
-	("sc_code index: cannot write " ++ path).postln;
+	("scmax~ index: cannot write " ++ path).postln;
 } {
 	out.write("@version " ++ Main.version ++ "\n");
 	Class.allClasses.do { |cls|
@@ -236,7 +236,7 @@ if (out.isNil or: { out.isOpen.not }) {
 	};
 	out.write("#end\n");
 	out.close;
-	("sc_code index: " ++ n ++ " entries -> " ++ path ++ " in " ++ (Main.elapsedTime - t).round(0.001) ++ " s").postln;
+	("scmax~ index: " ++ n ++ " entries -> " ++ path ++ " in " ++ (Main.elapsedTime - t).round(0.001) ++ " s").postln;
 };
 )
 )SC";
