@@ -167,6 +167,10 @@ still wins).
   it into one signal outlet per channel for further processing.
 * **`error` outlet** (red): engine failures.
 * **`post` outlet**: the SC console (polls, warnings, `post` output).
+  With `@postraw 1` it instead emits plain symbols (no `post` selector)
+  with the `-> ` result marker stripped, so `postln` data can go straight
+  to other Max objects without `[route]`/`[regexp]`; the console is
+  unaffected.
 
 The `error` and `post` outlets are **optional**. By default the same text is
 mirrored to **Max's console** with the SC IDE's look (raw lines, no object
@@ -215,6 +219,7 @@ with silence).
 | `@nchan` / `@bus` | Channel count / base bus (creation-time, saved with the patch) |
 | `@titlebar 0/1` | Show the title bar with the engine state (default 1) |
 | `@theme` / `@font` | Editor preset / font family (see `theme` / `font` messages) |
+| `@postraw 0/1` | `post` outlet emits plain symbols without the `post` selector and with `-> ` stripped (default 0) |
 
 The editor also exposes the inherited editor attributes: `@fontsize`,
 `@snippets`, `@file`, `@autowrite`, `@autoload`, `@readonly`, `@wrap`,

@@ -7,6 +7,13 @@ for 0.x releases (breaking changes may still occur).
 
 ## [Unreleased]
 
+### Added
+
+- `@postraw 0/1`: when set, the `post` outlet emits plain symbols (no
+  `post` selector) with the `-> ` result marker stripped, so `postln`
+  data can be routed to other Max objects without `[route]`/`[regexp]`.
+  The Max console mirror is unaffected; `error` outlet unchanged.
+
 ## [0.3.0] - 2026-12-28
 
 ### Added

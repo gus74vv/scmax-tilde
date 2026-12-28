@@ -177,6 +177,7 @@ typedef struct _sc_code {
 	std::atomic<int> opened;
 	int boot_seen;
 	int console_on;
+	long postraw;        /* 1 = `post` outlet emits plain symbols, `-> ` stripped */
 	long ins;
 	int created;
 	int input_claimed;
@@ -391,10 +392,65 @@ static void scmax_emit_text(void *outlet, const char *selector, const std::strin
 }
 
 /* Text through an outlet as a symbol (`post <text>` / `error <text>`). */
+/* @postraw: drop the `-> ` result marker sclang puts at the start of a line
+ * (interpretPrintCmdLine) so the outlet carries the value alone. */
+static std::string scmax_strip_result_marks(const std::string &text)
+{
+	std::string out;
+	out.reserve(text.size());
+	size_t pos = 0;
+	while (pos < text.size()) {
+		size_t nl = text.find('\n', pos);
+		size_t end = nl == std::string::npos ? text.size() : nl;
+		if (end - pos >= 3 && text.compare(pos, 3, "-> ") == 0)
+			pos += 3; /* skip the marker, keep the rest of the line */
+		out.append(text, pos, end - pos);
+		if (nl != std::string::npos)
+			out.push_back('\n');
+		pos = end + 1;
+	}
+	return out;
+}
+
+static void scmax_emit_plain(void *outlet, const std::string &text)
+{
+	/* Selector-less: one symbol per chunk, exactly like scmax_emit_text
+	 * but with outlet_anything(outlet, NULL, ...) — no `post` to route. */
+	if (!outlet || text.empty())
+		return;
+	size_t pos = 0;
+	while (pos < text.size()) {
+		size_t end = pos + kMaxChunk;
+		if (end < text.size()) {
+			size_t nl = text.rfind('\n', end);
+			if (nl != std::string::npos && nl >= pos)
+				end = nl + 1;
+		} else {
+			end = text.size();
+		}
+		char buf[kMaxChunk + 1];
+		size_t n = end - pos;
+		std::memcpy(buf, text.data() + pos, n);
+		buf[n] = '\0';
+		t_atom a;
+		atom_setsym(&a, gensym(buf));
+		outlet_anything(outlet, NULL, 1, &a);
+		pos = end;
+	}
+}
+
+/* Text through an outlet as a symbol (`post <text>` / `error <text>`).
+ * With @postraw 1, the `post` outlet instead emits plain symbols (no
+ * selector) with the `-> ` result marker stripped — the Max console is
+ * untouched either way (it is fed by scmax_console_mirror). */
 static void scmax_emit(t_scmax *x, void *outlet, const char *selector, const char *text)
 {
 	if (!outlet || !text)
 		return;
+	if (x->postraw && outlet == x->out_post) {
+		scmax_emit_plain(outlet, scmax_strip_result_marks(text));
+		return;
+	}
 	scmax_emit_text(outlet, selector, std::string(text));
 }
 
@@ -2610,6 +2666,8 @@ C74_EXPORT void ext_main(void *r) {
 	class_addattr(c, attr_offset_new("port", USESYM(long), 0, (method)0L, (method)scmax_port_set, calcoffset(t_scmax, port)));
 	class_addattr(c, attr_offset_new("allowscversion", USESYM(long), 0, (method)0L, (method)0L, calcoffset(t_scmax, allowscversion)));
 	class_addattr(c, attr_offset_new("console", USESYM(long), 0, (method)0L, (method)scmax_console_set, calcoffset(t_scmax, console_on)));
+	CLASS_ATTR_LONG(c, "postraw", 0, t_scmax, postraw);
+	CLASS_ATTR_DEFAULT_SAVE(c, "postraw", 0, "0");
 	class_addmethod(c, (method)scmax_bang, "bang", 0);
 	class_addmethod(c, (method)scmax_info, "info", 0);
 	class_addmethod(c, (method)scmax_debug, "debug", A_LONG, 0);
@@ -2914,6 +2972,7 @@ static t_scmax *scmax_new(t_symbol *s, long argc, t_atom *argv) {
 	x->input_claimed = 0;
 	x->input_warned = 0;
 	x->console_on = 1;
+	x->postraw = 0;
 	gConsoleInstances++;
 	for (long i = 0; i < 16; ++i)
 		x->input_conn[i] = -1;

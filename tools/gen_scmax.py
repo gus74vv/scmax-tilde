@@ -97,6 +97,50 @@ for _old, _new in (
     assert engine.count(_old) == 1, f"P1-9 watchdog patch anchor not found: {_old!r}"
     engine = patch(engine, _old, _new, 1)
 
+# @postraw: the `post` outlet emits plain symbols (no `post` selector) with
+# the `-> ` result marker stripped, for routing data to other Max objects
+# without [route]/[regexp]. The Max console is untouched (scmax_console_mirror
+# still gets the original text). Only the `post` outlet; `error` is unchanged.
+engine = patch(engine,
+    "static void scmax_emit(t_scmax *x, void *outlet, const char *selector, const char *text)\n"
+    "{\n\tif (!outlet || !text)\n\t\treturn;\n\tscmax_emit_text(outlet, selector, std::string(text));\n}",
+    "/* @postraw: drop the `-> ` result marker sclang puts at the start of a line\n"
+    " * (interpretPrintCmdLine) so the outlet carries the value alone. */\n"
+    "static std::string scmax_strip_result_marks(const std::string &text)\n"
+    "{\n\tstd::string out;\n\tout.reserve(text.size());\n\tsize_t pos = 0;\n"
+    "\twhile (pos < text.size()) {\n"
+    "\t\tsize_t nl = text.find('\\n', pos);\n"
+    "\t\tsize_t end = nl == std::string::npos ? text.size() : nl;\n"
+    "\t\tif (end - pos >= 3 && text.compare(pos, 3, \"-> \") == 0)\n"
+    "\t\t\tpos += 3; /* skip the marker, keep the rest of the line */\n"
+    "\t\tout.append(text, pos, end - pos);\n"
+    "\t\tif (nl != std::string::npos)\n\t\t\tout.push_back('\\n');\n"
+    "\t\tpos = end + 1;\n\t}\n\treturn out;\n}\n\n"
+    "static void scmax_emit_plain(void *outlet, const std::string &text)\n"
+    "{\n\t/* Selector-less: one symbol per chunk, exactly like scmax_emit_text\n"
+    "\t * but with outlet_anything(outlet, NULL, ...) — no `post` to route. */\n"
+    "\tif (!outlet || text.empty())\n\t\treturn;\n\tsize_t pos = 0;\n"
+    "\twhile (pos < text.size()) {\n"
+    "\t\tsize_t end = pos + kMaxChunk;\n"
+    "\t\tif (end < text.size()) {\n"
+    "\t\t\tsize_t nl = text.rfind('\\n', end);\n"
+    "\t\t\tif (nl != std::string::npos && nl >= pos)\n\t\t\t\tend = nl + 1;\n"
+    "\t\t} else {\n\t\t\tend = text.size();\n\t\t}\n"
+    "\t\tchar buf[kMaxChunk + 1];\n\t\tsize_t n = end - pos;\n"
+    "\t\tstd::memcpy(buf, text.data() + pos, n);\n\t\tbuf[n] = '\\0';\n"
+    "\t\tt_atom a;\n\t\tatom_setsym(&a, gensym(buf));\n"
+    "\t\toutlet_anything(outlet, NULL, 1, &a);\n\t\tpos = end;\n\t}\n}\n\n"
+    "/* Text through an outlet as a symbol (`post <text>` / `error <text>`).\n"
+    " * With @postraw 1, the `post` outlet instead emits plain symbols (no\n"
+    " * selector) with the `-> ` result marker stripped — the Max console is\n"
+    " * untouched either way (it is fed by scmax_console_mirror). */\n"
+    "static void scmax_emit(t_scmax *x, void *outlet, const char *selector, const char *text)\n"
+    "{\n\tif (!outlet || !text)\n\t\treturn;\n"
+    "\tif (x->postraw && outlet == x->out_post) {\n"
+    "\t\tscmax_emit_plain(outlet, scmax_strip_result_marks(text));\n\t\treturn;\n\t}\n"
+    "\tscmax_emit_text(outlet, selector, std::string(text));\n}", 1)
+assert 'scmax_strip_result_marks' in engine and 'scmax_emit_plain' in engine, "@postraw emit patch not added"
+
 # --- editor part -------------------------------------------------------------
 t = editor
 
@@ -242,6 +286,7 @@ engine_fields = """
 	std::atomic<int> opened;
 	int boot_seen;
 	int console_on;
+	long postraw;        /* 1 = `post` outlet emits plain symbols, `-> ` stripped */
 	long ins;
 	int created;
 	int input_claimed;
@@ -1469,6 +1514,14 @@ assert 'CLASS_ATTR_DEFAULT_SAVE(c, "blinkduration", 0, "150")' in t, "blinkdurat
 t = patch(t, '\tCLASS_ATTR_DEFAULT_SAVE(c, "blinkmode", 0, "fade");',
               '\tCLASS_ATTR_DEFAULT_SAVE(c, "blinkmode", 0, "flash");', 1)
 assert 'CLASS_ATTR_DEFAULT_SAVE(c, "blinkmode", 0, "flash")' in t, "blinkmode attr default not changed"
+
+# @postraw: default 0 (unchanged `post <symbol>` behaviour) + saveable attr.
+t = patch(t, '\tx->console_on = 1;', '\tx->console_on = 1;\n\tx->postraw = 0;', 1)
+t = patch(t, '\tclass_addattr(c, attr_offset_new("console", USESYM(long), 0, (method)0L, (method)scmax_console_set, calcoffset(t_scmax, console_on)));',
+              '\tclass_addattr(c, attr_offset_new("console", USESYM(long), 0, (method)0L, (method)scmax_console_set, calcoffset(t_scmax, console_on)));\n'
+              '\tCLASS_ATTR_LONG(c, "postraw", 0, t_scmax, postraw);\n'
+              '\tCLASS_ATTR_DEFAULT_SAVE(c, "postraw", 0, "0");', 1)
+assert 'CLASS_ATTR_LONG(c, "postraw"' in t and 'x->postraw = 0;' in t, "@postraw registration not added"
 
 # Safety: no outlet references should remain.
 assert "out_eval" not in t, "out_eval left in generated file"
