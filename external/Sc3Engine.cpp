@@ -900,7 +900,6 @@ struct Sc3Engine::Impl {
 				std::memcpy(dst, w->mAudioBus + (size_t)b * n, sizeof(float) * (size_t)n);
 			else
 				std::memset(dst, 0, sizeof(float) * (size_t)n);
-			std::memcpy(dst + histFrames, dst, sizeof(float) * (size_t)n);
 		}
 		rendered.store(base + (uint64_t)n, std::memory_order_release);
 	}
@@ -1025,10 +1024,15 @@ struct Sc3Engine::Impl {
 				const long src0 = (long)(pos % (uint64_t)histFrames);
 				const size_t stride = (size_t)2 * (size_t)histFrames;
 				for (int ch = 0; ch < nchan; ++ch) {
-					const float *src = hist.data() + (size_t)(bus + ch) * stride + src0;
+					// copyToHistory writes one copy per bus; a window that crosses
+					// the histFrames boundary reads in two segments.
+					const float *srcBase = hist.data() + (size_t)(bus + ch) * stride;
 					double *dst = outs[ch] + off;
-					for (long i = 0; i < frames; ++i)
-						dst[i] = (double)src[i];
+					const long first = std::min<long>(frames, histFrames - src0);
+					for (long i = 0; i < first; ++i)
+						dst[i] = (double)srcBase[src0 + i];
+					for (long i = first; i < frames; ++i)
+						dst[i] = (double)srcBase[i - first];
 				}
 				pos += (uint64_t)frames;
 				return true;
