@@ -219,8 +219,13 @@ with silence).
 The editor keeps the `sc_code` behavior: `⇧Return` / `⌘Return` /
 `⌘⇧Return` evaluation, syntax highlighting, undo, auto-indent, bracket
 matching, `.scd` open/save, and a bottom bar with the signature of the call
-under the caret plus completion. The call-aid index writes itself when it is
-missing and the engine is open.
+under the caret plus completion. The call-aid index (`scmax~-index.txt`,
+shared by every instance) writes itself when it is missing and the engine
+is open; right-click → **Regenerate index** rewrites it from the current
+VM state. To recompile the class library (pick up edited `.sc` files),
+click the status dot to close the engine and click it again to reopen:
+reopening recompiles the library, then **Regenerate index** refreshes
+the completion data.
 
 ## Known limits
 
