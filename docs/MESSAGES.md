@@ -24,7 +24,7 @@ dropfile, focus*) are not user messages and are not listed.
 | `info` | `scmax_info` | Report engine status |
 | `console` | `scmax_console` | Mirror output to the Max console |
 | `debug` | `scmax_debug` | Dump eval to `/tmp/scmax_eval_last.scd` (development aid) |
-| `webhelp` / `webhelp <Class>` / `webhelp <method>` | `scmax_help_msg` | Open SC online help in the browser: classes at `doc.sccode.org/Classes/<Class>.html`; methods (any lowercase identifier, regardless of receiver) in the global index `Overviews/Methods.html#<method>`, like the IDE's `Cmd+D`. With no argument uses the word under the caret. Shortcut: `⌘⇧D` (`⌘D` duplicates an object in Max). The method is NOT called `help`: Max's "Open scmax~ help" menu sends that method and a class defining it would steal it (opening the web page instead of the `.maxhelp`) |
+| `webhelp` / `webhelp <Class>` / `webhelp <method>` | `scmax_help_msg` | Open SC help in the browser, local first: the SCDoc-rendered HTML under `~/Library/Application Support/SuperCollider/Help` when present (`Classes/<Class>.html`, `Overviews/Methods.html#<method>`), otherwise the online `doc.sccode.org` page (same paths). Methods (any lowercase identifier, regardless of receiver) use the global index `Overviews/Methods.html#<method>`, like the IDE's `Cmd+D`. With no argument uses the word under the caret. Shortcut: `⌘⇧D` (`⌘D` duplicates an object in Max). The method is NOT called `help`: Max's "Open scmax~ help" menu sends that method and a class defining it would steal it (opening the web page instead of the `.maxhelp`) |
 
 ### Editor — keep
 

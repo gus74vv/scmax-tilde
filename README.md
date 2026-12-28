@@ -192,7 +192,7 @@ with silence).
 | `info` | Report engine state, port, audio path |
 | `console 0/1` | Text to the text outlets only / also to the Max console |
 | `debug 1` | Dump each eval to `/tmp/scmax_eval_last.scd` |
-| `webhelp [<Class>\|<method>]` | Open the online SC docs in the browser (`⌘⇧D` on the word under the caret) |
+| `webhelp [<Class>\|<method>]` | Open SC help in the browser — local SCDoc-rendered HTML when present, online `doc.sccode.org` otherwise (`⌘⇧D` on the word under the caret) |
 | `theme <key>` / `themes`, `font <key>` / `fonts` | Editor presets and listings |
 | `snippets <path>` | Load a snippets file (`snip.key` + `⌘Return` expands) |
 
