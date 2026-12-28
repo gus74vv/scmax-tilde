@@ -346,6 +346,7 @@ Edit `tools/make_help.py` and regenerate — do not hand-edit the `.maxhelp`.
 ## Documentation
 
 * [`docs/BUILD.md`](docs/BUILD.md) — prerequisites, build, install, gates.
+* [`docs/SMOKE.md`](docs/SMOKE.md) — manual verification checklist in Max.
 * [`docs/MESSAGES.md`](docs/MESSAGES.md) — message and attribute inventory.
 
 ## Credits
