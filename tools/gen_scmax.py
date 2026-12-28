@@ -71,6 +71,17 @@ engine = patch(engine,
     "\telse\n"
     "\t\tscmax_report_status(x);", 1)
 
+# perf/lazy-zero (diagnostic): `info` also reports the history size and the
+# largest cursor lag seen, so the histFrames 4096 -> 1024/512 decision can be
+# made from measured drift instead of from the underruns count alone.
+engine = patch(engine,
+    '\tscmax_post(x, "  3.5: ch=%ld buses=%ld..%ld (of %ld served) underruns=%ld",\n'
+    '\t         x->nchan, x->busoff, x->busoff + x->nchan - 1, eng.servedBuses(),\n'
+    '\t         eng.underruns());',
+    '\tscmax_post(x, "  3.5: ch=%ld buses=%ld..%ld (of %ld served) underruns=%ld histFrames=%ld maxLag=%ld",\n'
+    '\t         x->nchan, x->busoff, x->busoff + x->nchan - 1, eng.servedBuses(),\n'
+    '\t         eng.underruns(), eng.histFrames(), eng.maxLagSamples());', 1)
+
 # P1-9: scmax_flush runs every 100 ms per instance. The transition check and
 # the stuck watchdog only need atomics; the full status() (outMtx + strings)
 # is fetched once, inside the transition block, for versionNote / error /

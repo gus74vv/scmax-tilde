@@ -633,9 +633,9 @@ struct Sc3Engine::Impl {
 
 	// --- 3.5: multiple instances (buses) -----------------------------------
 	// A single stream rendered by the World; each instance (Sc3AudioCursor) reads
-	// its window. "hist" is a per-bus ring with DOUBLE WRITE (the block is also
-	// written histFrames further ahead) so that any window of up to histFrames
-	// samples is contiguous; histFrames is a multiple of blockLength. Buses no
+	// its window. "hist" is a per-bus ring with one copy per bus per block;
+	// pullChunk reads a window that crosses the histFrames boundary in two
+	// segments. histFrames is a multiple of blockLength. Buses no
 	// UGen touched in the block are stored as silence (mAudioBusTouched ==
 	// mBufCounter): without that check, a bus whose writer disappeared keeps the
 	// previous block and the object would repeat the last 64 frames (hum/DC).
@@ -644,6 +644,7 @@ struct Sc3Engine::Impl {
 	long served = 0;
 	std::atomic<uint64_t> rendered {0};
 	std::atomic<long> underruns {0};
+	std::atomic<long> maxLag {0}; // max (rendered - pos) seen by pullChunk, samples (diagnostics)
 	std::mutex copyMtx; // hist: written by the render, read by the cursors
 	Sc3AudioCursor renderCursor; // the renderBlock() one (tests/CLI)
 	std::vector<double> renderTmp;
@@ -859,6 +860,7 @@ struct Sc3Engine::Impl {
 		hist.assign((size_t)served * 2 * (size_t)histFrames, 0.0f);
 		rendered.store(0);
 		underruns.store(0);
+		maxLag.store(0);
 		renderCursor.pos = 0;
 	}
 
@@ -880,6 +882,7 @@ struct Sc3Engine::Impl {
 		histFrames = 0;
 		served = 0;
 		rendered.store(0);
+		maxLag.store(0);
 		renderCursor.pos = 0;
 	}
 
@@ -1016,7 +1019,11 @@ struct Sc3Engine::Impl {
 			const uint64_t cur = rendered.load(std::memory_order_acquire);
 			if (need <= cur) {
 				// Window already rendered: is it still alive in the history?
-				if (cur - pos > (uint64_t)histFrames) {
+				// (copyMtx held: maxLag update is serialized with the render.)
+				const uint64_t lag = cur - pos;
+				if ((long)lag > maxLag.load(std::memory_order_relaxed))
+					maxLag.store((long)lag, std::memory_order_relaxed);
+				if (lag > (uint64_t)histFrames) {
 					underruns.fetch_add(1, std::memory_order_relaxed);
 					pos = cur; // jumps to the present: the next block sounds right away
 					return false;
@@ -1937,6 +1944,17 @@ uint64_t Sc3Engine::renderedSamples() const
 long Sc3Engine::underruns() const
 {
 	return m->underruns.load();
+}
+
+long Sc3Engine::histFrames() const
+{
+	std::lock_guard<std::mutex> lk(m->copyMtx);
+	return m->histFrames;
+}
+
+long Sc3Engine::maxLagSamples() const
+{
+	return m->maxLag.load(std::memory_order_relaxed);
 }
 
 void Sc3Engine::resetCursor(Sc3AudioCursor &c) const

@@ -247,6 +247,8 @@ int main(int argc, char **argv)
 		const bool staleOk = eng.pull(stale, 2, 1, o, 64);
 		check(!staleOk, "the lagging cursor returns false (silence)");
 		check(eng.underruns() > underBefore, "the underrun was counted");
+		check(eng.histFrames() == 4096, "histFrames is 4096 at a 64-frame block");
+		check(eng.maxLagSamples() >= 5120, "maxLag recorded the 5120-sample lag (" + std::to_string(eng.maxLagSamples()) + ")");
 		const bool after = eng.pull(stale, 2, 1, o, 64);
 		check(after, "after the jump to the present the cursor reads again");
 		eng.eval("y.free; y = nil;");

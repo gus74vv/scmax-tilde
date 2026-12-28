@@ -696,9 +696,9 @@ static void scmax_report_status(t_scmax *x)
 		            "only (`console 1` mirrors it here too); %d instance(s) mirror now — "
 		            "if another patch's scmax~ has [print] wired it takes the text first",
 		         gConsoleInstances);
-	scmax_post(x, "  3.5: ch=%ld buses=%ld..%ld (of %ld served) underruns=%ld",
+	scmax_post(x, "  3.5: ch=%ld buses=%ld..%ld (of %ld served) underruns=%ld histFrames=%ld maxLag=%ld",
 	         x->nchan, x->busoff, x->busoff + x->nchan - 1, eng.servedBuses(),
-	         eng.underruns());
+	         eng.underruns(), eng.histFrames(), eng.maxLagSamples());
 	/* dsp64: what MSP hands over to perform64. `S` = signal buffer, `-` = NULL
 	   slot; `peak` is the last block that left the audio outlets. */
 	{
