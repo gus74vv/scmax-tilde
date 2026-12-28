@@ -4572,7 +4572,8 @@ enum {
 	SC_MENU_DELETE,
 	SC_MENU_SELECTALL,
 	SC_MENU_SAVE,
-	SC_MENU_LOAD
+	SC_MENU_LOAD,
+	SC_MENU_INDEX
 };
 
 /* Name proposed in the save panel: the basename of `@file` or "sc_code.scd". The
@@ -4627,6 +4628,26 @@ static void scmax_menu_load(t_scmax *x) {
 	}
 }
 
+/* Regenerate the class-library index on demand (context menu). Unlike the
+ * auto-generation in scmax_index_refresh (missing file only), this rewrites
+ * the shared dump from the current VM state; the 1 Hz refresh then reloads
+ * it on the next mtime/size change. */
+static void scmax_regenerate_index(t_scmax *x)
+{
+	if (!x->callaid || !x->index)
+		return;
+	const std::string path = scmax_index_path(x);
+	if (path.empty()) {
+		object_error((t_object *)x, "index: cannot resolve the path (set @indexfile <path>)");
+		return;
+	}
+	if (!scmax_eval_guard(x, "index"))
+		return;
+	x->index_auto_requested = 1; /* single-flight: no duplicate auto-fire while writing */
+	object_post((t_object *)x, "index: writing %s", path.c_str());
+	Sc3Engine::instance().eval(sc_code::index_generator_code(path));
+}
+
 static void scmax_menu_action(t_scmax *x, int item) {
 	const int line_before = x->buf->line_of_offset(x->buf->caret());
 	const int len_before = x->buf->length();
@@ -4669,6 +4690,9 @@ static void scmax_menu_action(t_scmax *x, int item) {
 	case SC_MENU_LOAD:
 		scmax_menu_load(x);
 		break;
+	case SC_MENU_INDEX:
+		scmax_regenerate_index(x);
+		break;
 	default:
 		return;
 	}
@@ -4700,6 +4724,8 @@ static void scmax_popup_menu(t_scmax *x, t_object *patcherview, t_pt pt) {
 	jpopupmenu_additem(menu, SC_MENU_SAVE, scmax_has_file(x) ? "Save to .scd" : "Save to .scd…", NULL, 0, 0,
 					   NULL);
 	jpopupmenu_additem(menu, SC_MENU_LOAD, "Load from .scd…", NULL, 0, 0, NULL);
+	jpopupmenu_addseparator(menu);
+	jpopupmenu_additem(menu, SC_MENU_INDEX, "Regenerate index", NULL, 0, !x->callaid || !x->index, NULL);
 
 	/* `pt` is in BOX-local coordinates (the same space as the hit tests above: 0,0
 	 * is the top-left corner of the box), while `patcherview_canvas_to_screen`

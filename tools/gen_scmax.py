@@ -861,6 +861,35 @@ t = patch(t, '\tscmax_after_key(x, line_before); /* invalida highlight / autowri
               '\tscmax_after_key(x, line_before); /* invalida highlight / autowrite / redraw */\n\tscmax_text_changed_if(x, len_before);', 1)
 assert 'scmax_text_changed' in t, 'dirty marking not inserted'
 
+# Regenerate the index on demand (context menu): unlike the auto-generation in
+# scmax_index_refresh (missing file only), this rewrites the shared dump from
+# the current VM state; the 1 Hz refresh reloads it on mtime/size change.
+_regen_index = '''/* Regenerate the class-library index on demand (context menu). Unlike the
+ * auto-generation in scmax_index_refresh (missing file only), this rewrites
+ * the shared dump from the current VM state; the 1 Hz refresh then reloads
+ * it on the next mtime/size change. */
+static void scmax_regenerate_index(t_scmax *x)
+{
+	if (!x->callaid || !x->index)
+		return;
+	const std::string path = scmax_index_path(x);
+	if (path.empty()) {
+		object_error((t_object *)x, "index: cannot resolve the path (set @indexfile <path>)");
+		return;
+	}
+	if (!scmax_eval_guard(x, "index"))
+		return;
+	x->index_auto_requested = 1; /* single-flight: no duplicate auto-fire while writing */
+	object_post((t_object *)x, "index: writing %s", path.c_str());
+	Sc3Engine::instance().eval(sc_code::index_generator_code(path));
+}
+'''
+t = patch(t, 'static void scmax_menu_action(t_scmax *x, int item) {', _regen_index + '\nstatic void scmax_menu_action(t_scmax *x, int item) {', 1)
+t = patch(t, '\tSC_MENU_SAVE,\n\tSC_MENU_LOAD\n};', '\tSC_MENU_SAVE,\n\tSC_MENU_LOAD,\n\tSC_MENU_INDEX\n};', 1)
+t = patch(t, '\tcase SC_MENU_LOAD:\n\t\tscmax_menu_load(x);\n\t\tbreak;', '\tcase SC_MENU_LOAD:\n\t\tscmax_menu_load(x);\n\t\tbreak;\n\tcase SC_MENU_INDEX:\n\t\tscmax_regenerate_index(x);\n\t\tbreak;', 1)
+t = patch(t, '\tjpopupmenu_additem(menu, SC_MENU_LOAD, "Load from .scd…", NULL, 0, 0, NULL);', '\tjpopupmenu_additem(menu, SC_MENU_LOAD, "Load from .scd…", NULL, 0, 0, NULL);\n\tjpopupmenu_addseparator(menu);\n\tjpopupmenu_additem(menu, SC_MENU_INDEX, "Regenerate index", NULL, 0, !x->callaid || !x->index, NULL);', 1)
+assert 'scmax_regenerate_index' in t and 'SC_MENU_INDEX' in t, 'Regenerate index menu item not wired'
+
 # Help for the class under the caret (⌘⇧D, plus `help` message): local
 # SCDoc-rendered HTML first, online doc.sccode.org as fallback.
 # The SC IDE's ⌘D is not usable in Max (⌘D duplicates the object — see

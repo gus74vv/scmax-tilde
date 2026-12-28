@@ -39,7 +39,7 @@ dropfile, focus*) are not user messages and are not listed.
 
 | Message | Status |
 |---|---|
-| `index` | Removed as a message: generation lives in `scmax_index_refresh` (auto when the file is missing with the engine open; `@callaid`/`@indexfile` still apply) |
+| `index` | Removed as a message: generation lives in `scmax_index_refresh` (auto when the file is missing with the engine open; `@callaid`/`@indexfile` still apply). On-demand regeneration: right-click → **Regenerate index** (`scmax_regenerate_index`, context menu only) |
 
 ## Attributes (`@…`)
 
